@@ -138,14 +138,35 @@ câmera. A tentativa online ficou aguardando dependências e foi interrompida.
 Não foi validado APK/AAB assinado. As flags de compatibilidade Kotlin/AGP da
 versão Flutter instalada foram preservadas; geram avisos de depreciação.
 
+## Entrega de demonstração — 30/11/2026
+
+O ambiente demo foi implantado no projeto Railway `proactive-peace`, com volume
+persistente de 500 MB em `/data`, mídia no SQLite e Firebase Authentication Spark.
+API: https://conexiav2-tcc-unijorge-production.up.railway.app
+Web: https://conexiabeta2.web.app (Firebase Hosting).
+
+O snapshot importado contém somente as 23 identidades demo. Integridade, chave
+das capturas e permissões por papel foram verificadas, com logins Firebase reais
+e chamadas HTTPS para feed, Recortes, mídia, PV, notificações, família, tutor,
+moderação e revisão. O processo HTTP executa com UID 10001. O modo de manutenção
+foi removido depois da carga. Dados e segredos não foram incluídos na imagem/Git.
+
+O APK release foi gerado com a API real e configuração Firebase Android, assinado
+por chave própria e verificado pelo apksigner (v2). Cópia entregue em
+`~/Downloads/Conexia-demo-1.0.0.apk`. Preserve a chave em
+`~/Downloads/Conexia-Android-Assinatura` e o arquivo de acesso privado dessa pasta.
+O build mantém avisos de compatibilidade futura Kotlin/AGP, sem impedir a geração.
+
 ## Escopo da validação
 
 Suítes automatizadas, análise estática e build web não substituem testes de câmera
 em hardware, acessibilidade, carga, restauração real ou publicação em homologação.
 O bucket, domínio, volume, credenciais, assinatura e proxy dependem do ambiente
-escolhido. Não houve implantação nem ativação de faturamento nesta revisão.
+escolhido. Não houve ativação de plano pago/faturamento por esta automação. Railway
+continua sujeito aos créditos e limites da conta; é necessário acompanhar o uso.
 
-O build web release foi validado com opções públicas do ambiente existente e
-um endpoint reservado `.invalid`, exclusivamente para verificar compilação.
-Esse artefato não deve ser publicado: gere novamente com a URL HTTPS real e
-as opções Firebase correspondentes antes de homologar.
+A compilação anterior com endpoint `.invalid` foi substituída por um novo build
+com a API real e `DEMO_ACCESS=true`, publicado no Hosting. Instalação em hardware,
+câmera real, restauração operacional e teste de carga continuam pendentes; esta
+entrega é um ambiente de demonstração, não certificação para operar com menores
+reais. Nenhuma conta de demonstração deve ser usada com dados pessoais reais.
