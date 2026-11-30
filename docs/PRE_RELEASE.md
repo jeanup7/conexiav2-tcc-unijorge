@@ -1,0 +1,99 @@
+# Pré-lançamento: configuração e bloqueios operacionais
+
+## Demonstração na nuvem
+
+Use uma implantação e um banco separados com `CONEXIA_ENV=demo` para preservar
+as 15 contas fictícias `conexia-manual15-v1-01` até `15`. Elas mantêm senha,
+posts e interações já provisionados. `isDemo: true` é calculado no servidor pela
+identidade reservada, nunca por um campo editável do perfil. Produção continua
+recusando QA; demonstração admite esses 15 UIDs e os oito papéis reservados do
+lote `conexia-e2e-demo-v1`. Veja `docs/DEMO_E2E.md` para o seed integrado.
+Não copie o banco da demonstração para produção nem use dados de pessoas reais
+no ambiente demo. As demais exigências HTTPS, Storage privado e chave persistem.
+
+No build de demonstração adicione `"DEMO_ACCESS": "true"` ao JSON público.
+`GET /demo/accounts` fornece apenas nome, e-mail reservado e marcação demo,
+sem senha/token. O botão de login abre o seletor e preenche o e-mail. O testador
+informa a senha de QA fornecida separadamente pelo organizador: o app não embute
+uma senha compartilhada nem oferece acesso anônimo ao conteúdo privado.
+
+## Backend de produção
+
+`python backend/production.py` carrega `.env` sem substituir variáveis já
+fornecidas pelo ambiente. `.env.example` contém somente nomes e placeholders.
+Use Firebase de produção separado, banco vazio sem seeds e volume persistente
+local `/data`. A API recusa emulador, modo de desenvolvimento, visão experimental,
+origens sem HTTPS, desativação da revisão e ausência de bucket privado/chave.
+Firebase Admin usa ADC/identidade de workload ou credencial montada em segredo.
+
+Gere a chave Fernet uma vez em ambiente seguro, monte-a no caminho informado e
+preserve backup protegido. A entrada de produção nunca gera uma chave temporária.
+A mídia exige bucket com prevenção de acesso público; as regras existentes negam
+acesso direto do cliente. Não exporte os bancos/contas QA para esse ambiente.
+
+O Dockerfile executa como UID 10001. Monte `/data` com permissão de escrita para
+esse usuário e os segredos somente para leitura. Termine HTTPS em um proxy externo,
+restrinja a porta interna e sirva o frontend em sua origem HTTPS autorizada.
+`TRUSTED_PROXY`, se necessário, aceita somente o IP exato do proxy: não use `*`.
+Sem essa configuração, os cabeçalhos encaminhados não são confiados e os limites
+por IP podem agrupar usuários atrás do proxy.
+
+Esta arquitetura exige **uma instância / um processo**, disco persistente local
+e backups via `backend/backup.py`, incluindo o banco auxiliar `.limits.sqlite3`
+e a chave privada da revisão. Não use SQLite sobre disco efêmero, NFS ou múltiplas
+réplicas. Para escalar, migre banco e rate limits para serviços compartilhados.
+Os limites persistem em banco separado para sobreviver a reinícios e a rollbacks
+de requisições recusadas. O worker continua executando expiração e exclusões.
+
+Administração em produção exige papel em `administrators`, conta adulta verificada
+e Firebase válido. Nenhum campo do cliente concede esse papel. O operador deve
+provisionar o primeiro administrador em ambiente confiável. A configuração não
+substitui MFA, auditoria independente, procedimentos de atendimento ou verificação
+de identidade/idade e vínculo familiar.
+
+Após cadastrar e confirmar a conta no app, um operador pode executar
+`python backend/grant_admin.py --uid UID_FIREBASE` no host seguro com as mesmas
+variáveis de produção; `--revoke` remove o papel. O CLI não cria contas/senhas,
+recusa QA e registra a ação. Nunca exponha esse comando como endpoint público.
+
+## Flutter web
+
+Copie `config/frontend.example.json` para `config/frontend.json` e preencha com
+as opções públicas do Firebase e URL HTTPS real. Execute:
+
+```
+python scripts/build_web_release.py config/frontend.json
+```
+
+O helper recusa placeholders, URL local e qualquer campo fora da lista pública permitida.
+Nunca coloque senhas, chaves Admin ou arquivos privados em `--dart-define`: todo
+valor de frontend é público. Configurações Firebase geradas são mantidas somente
+como padrão de desenvolvimento; release utiliza os valores de build. Após deploy,
+configure domínio autorizado do Firebase Auth, restrições das chaves e teste
+confirmação/recuperação de e-mail no domínio real. `.env` não é carregado no Flutter.
+
+## Android
+
+Release não utiliza mais assinatura de debug. Forneça `android/key.properties`
+(ignorado pelo Git) com `storeFile`, `storePassword`, `keyAlias`, `keyPassword`
+e keystore privado. Use as opções Firebase do app Android no build. Preserve
+as configurações nativas do Firebase compatíveis com o applicationId; não altere
+o ID sem registrar o novo app. O projeto ainda usa `com.example.teste_app`.
+
+Nesta revisão, a configuração Gradle chegou a compilar o script Kotlin do app,
+mas a verificação offline falhou por falta do plugin Kotlin 2.3.0 no cache da
+câmera. A tentativa online ficou aguardando dependências e foi interrompida.
+Não foi validado APK/AAB assinado. As flags de compatibilidade Kotlin/AGP da
+versão Flutter instalada foram preservadas; geram avisos de depreciação.
+
+## Escopo da validação
+
+Suítes automatizadas, análise estática e build web não substituem testes de câmera
+em hardware, acessibilidade, carga, restauração real ou publicação em homologação.
+O bucket, domínio, volume, credenciais, assinatura e proxy dependem do ambiente
+escolhido. Não houve implantação nem ativação de faturamento nesta revisão.
+
+O build web release foi validado com opções públicas do ambiente existente e
+um endpoint reservado `.invalid`, exclusivamente para verificar compilação.
+Esse artefato não deve ser publicado: gere novamente com a URL HTTPS real e
+as opções Firebase correspondentes antes de homologar.

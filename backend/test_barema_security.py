@@ -18,6 +18,7 @@ class PermissionMatrixTests(unittest.TestCase):
     invite=test_school.SchoolTests.invite
     activate=test_school.SchoolTests.activate
     def test_tutor_selector_never_exposes_private_directory(self):
+        self.r.execute('DELETE FROM contacts')
         self.assertEqual([],self.call('GET','/school/tutor-candidates')['items'])
         for a,b in [('parent','tutor'),('tutor','parent'),('parent','child'),('child','parent')]:
             self.r.execute('INSERT INTO contacts VALUES(?,?,1)',(a,b))

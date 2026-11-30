@@ -14,6 +14,7 @@ class Account {
     this.avatar,
     this.needsNickname = false,
     this.isAdmin = false,
+    this.isDemo = false,
     this.accountStatus = 'active',
     this.reviewRequired = false,
     this.enrollmentState = 'not_submitted',
@@ -31,11 +32,13 @@ class Account {
     avatar: json['avatar'] as String?,
     needsNickname: json['needsNickname'] == true,
     isAdmin: json['isAdmin'] == true,
+    isDemo: json['isDemo'] == true,
     accountStatus: json['accountStatus'] as String? ?? 'active',
     reviewRequired: json['reviewRequired'] == true,
     enrollmentState: json['enrollmentState'] as String? ?? 'not_submitted',
   );
   final String id, name, email, bio;
+  final bool isDemo;
   final String? avatar;
   final bool needsNickname;
   final bool isAdmin;

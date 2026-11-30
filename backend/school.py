@@ -64,6 +64,8 @@ def dispatch_school(s,actor,method,path,data):
         if fam['guardian']!=link['guardian'] or fam['state']!='active':raise ApiError(403,'Vínculo familiar indisponível.')
         if age(actor['birth'])<18:raise ApiError(403,'O tutor precisa ser adulto.')
         if s.blocked(uid,child['id']) or s.blocked(uid,fam['guardian']):raise ApiError(403,'Contato bloqueado.')
+        if accept and not (s.contact(uid,fam['guardian']) and s.contact(fam['guardian'],uid)):
+            raise ApiError(403,'O responsável e o tutor precisam manter um contato aprovado para aceitar o convite.')
         r.execute('UPDATE tutor_links SET state=?,updated=? WHERE id=?',(desired,now,link['id']))
         audit(child['id'],'invitation.'+desired)
         return {'state':desired}
@@ -79,10 +81,14 @@ def dispatch_school(s,actor,method,path,data):
             # Share only events after delegation, never the child's prior history.
             preference=r.one('SELECT updated FROM school_privacy WHERE child=?',(cid,))
             since=max(now-days*86400,link['updated'],preference['updated'])
-            rows=r.rows('SELECT category,COUNT(*) count FROM feed_views WHERE child=? AND first_seen>=? GROUP BY category ORDER BY count DESC',(cid,since))
-            result={'child':{'id':cid,'name':child['name']},'days':days,'scope':link['scope'],'categories':rows,'total':sum(v['count'] for v in rows),'notice':'Atividade no feed após o aceite. Ver não significa gostar. Sem mensagens privadas ou imagens.'}
+            qa_prefix='conexia-classroom-qa-v1-activity-%'
+            rows=r.rows('SELECT category,COUNT(*) count,SUM(CASE WHEN id LIKE ? THEN 1 ELSE 0 END) simulatedCount FROM feed_views WHERE child=? AND first_seen>=? AND first_seen<=? GROUP BY category ORDER BY count DESC,category',(qa_prefix,cid,since,now))
+            result={'child':{'id':cid,'name':child['name']},'days':days,'scope':link['scope'],'categories':rows,'total':sum(v['count'] for v in rows),'simulatedCount':sum(v['simulatedCount'] for v in rows),'notice':'Visualizações de conteúdo no feed após a autorização. Não representam tarefas concluídas, aprendizagem ou preferência. Sem mensagens privadas ou imagens.'}
             if link['scope']=='history':
-                result['history']=r.rows('SELECT category,first_seen seenAt FROM feed_views WHERE child=? AND first_seen>=? ORDER BY first_seen DESC LIMIT 50',(cid,since))
+                history=r.rows('SELECT category,first_seen seenAt,id FROM feed_views WHERE child=? AND first_seen>=? AND first_seen<=? ORDER BY first_seen DESC,id DESC LIMIT 50',(cid,since,now))
+                for entry in history:
+                    if entry.pop('id').startswith('conexia-classroom-qa-v1-activity-'):entry['simulated']=True
+                result['history']=history
             audit(cid,'activity.read')
             return result
         child,fam=family(cid)
@@ -113,6 +119,8 @@ def dispatch_school(s,actor,method,path,data):
             if existing:
                 if existing['guardian']!=uid or existing['scope']!=scope:raise ApiError(409,'Revogue o vínculo anterior antes de alterar permissões.')
                 return {'id':existing['id'],'state':existing['state']}
+            if not (s.contact(uid,tid) and s.contact(tid,uid)):
+                raise ApiError(403,'Adicione o tutor como contato aprovado antes de enviar o convite.')
             s.limit(('school.invites',uid),20,3600)
             rid=token()
             r.execute('INSERT INTO tutor_links VALUES(?,?,?,?,?,?,?,?,?,?)',(rid,cid,uid,tid,scope,'pending',CONSENT_VERSION,now,now+7*86400,now))

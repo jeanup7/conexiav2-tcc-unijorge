@@ -47,6 +47,8 @@ String _event(dynamic event) {
     'privacy.guardian_only': 'Acesso restrito à família',
     'privacy.paused': 'Acompanhamento escolar pausado',
     'activity.read': 'Tutor consultou a atividade',
+    'qa.synthetic.timeline': 'Linha do tempo simulada para teste',
+    'qa.simulated.activity': 'Registros simulados adicionados para teste',
   };
   return labels[event] ?? 'Preferência escolar atualizada';
 }
@@ -407,10 +409,42 @@ class SchoolHubScreen extends StatefulWidget {
   State<SchoolHubScreen> createState() => _SchoolHubState();
 }
 
-class _SchoolHubState extends State<SchoolHubScreen> {
+class _SchoolHubState extends State<SchoolHubScreen>
+    with WidgetsBindingObserver {
   Future<SchoolData>? future;
+  Timer? permissionTimer;
   bool busy = false;
   SchoolRepository get school => SchoolRepository(AppScope.of(context).api);
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    permissionTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted &&
+          !busy &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        reload();
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        mounted &&
+        !busy &&
+        future != null) {
+      reload();
+    }
+  }
+
+  @override
+  void dispose() {
+    permissionTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -608,7 +642,7 @@ class _SchoolActivityState extends State<SchoolActivityScreen>
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Atividade escolar'),
+      title: const Text('Acompanhamento do feed'),
       actions: [
         IconButton(
           tooltip: 'Atualizar acompanhamento',
@@ -627,6 +661,17 @@ class _SchoolActivityState extends State<SchoolActivityScreen>
         ),
         const SizedBox(height: 12),
         Text(data['notice'] as String),
+        if ((data['simulatedCount'] as num? ?? 0) > 0) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'Dados de teste: ${data['simulatedCount']} registros deste período são simulados. Eles não comprovam uso real nem aprendizagem.',
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         Wrap(
           spacing: 8,
@@ -644,7 +689,7 @@ class _SchoolActivityState extends State<SchoolActivityScreen>
         ),
         const SizedBox(height: 20),
         Text(
-          '${data['total']} registros no período',
+          '${data['total']} visualizações no período',
           style: Theme.of(context).textTheme.titleLarge,
         ),
         if ((data['categories'] as List).isEmpty)
@@ -671,7 +716,9 @@ class _SchoolActivityState extends State<SchoolActivityScreen>
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(contentCategories[entry['category']] ?? 'Outros'),
-              subtitle: Text(_date(entry['seenAt'])),
+              subtitle: Text(
+                '${_date(entry['seenAt'])}${entry['simulated'] == true ? ' • Simulado' : ''}',
+              ),
             ),
         ],
       ],

@@ -61,7 +61,7 @@ def prerequisites(s,u):
 
 def reviewer(s,u,case=None):
     s.active(u)
-    if age(u['birth'])<18 or not s.development or not s.repo.one('SELECT 1 FROM administrators WHERE user=?',(u['id'],)):
+    if age(u['birth'])<18 or not s.administration or not s.repo.one('SELECT 1 FROM administrators WHERE user=?',(u['id'],)):
         raise ApiError(403,'Revisão restrita aos administradores autorizados.')
     if case and u['id'] in (case['guardian'],case['child']):raise ApiError(403,'Outro administrador deve revisar este cadastro.')
 

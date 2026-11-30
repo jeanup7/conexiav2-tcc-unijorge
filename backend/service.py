@@ -10,8 +10,11 @@ from repository import Repository
 from security import ApiError, token, digest, password_hash, password_matches, text, email, age, password as validate_password
 
 class Service:
-    def __init__(self, repo, development=False, firebase=None, media_quota=100*1024*1024, media_storage=None, integration_test=False, vision_models=None, review_required=False, review_vault=None):
+    def __init__(self, repo, development=False, firebase=None, media_quota=100*1024*1024, media_storage=None, integration_test=False, vision_models=None, review_required=False, review_vault=None, administration=None):
         self.repo, self.development = repo, development
+        self.administration = development if administration is None else administration
+        if self.administration and not development and firebase is None:
+            raise ValueError('Production administration requires Firebase')
         self.firebase = firebase
         self.media_storage = media_storage
         if vision_models is not None and not development:raise ValueError('Vision prototype is development-only')
@@ -35,11 +38,19 @@ class Service:
         expires,count=self.limits.get(key,(now+window,0))
         if count >= ceiling: raise ApiError(429,'Muitas tentativas. Aguarde antes de tentar novamente.')
         self.limits[key]=(expires,count+1)
+    allow_demo = False
+    def verify_identity(self, bearer):
+        claims=self.firebase.verify(bearer)
+        from demo_accounts import permitted_claims
+        demo_allowed=self.allow_demo and permitted_claims(claims)
+        if not self.development and claims.get('qa_fixture') and not demo_allowed:
+            raise ApiError(403,'Contas de teste não são permitidas neste ambiente.')
+        return claims
     def user(self, bearer):
         row=self.repo.one('SELECT u.* FROM users u JOIN sessions s ON s.user=u.id WHERE s.access=? AND s.expires>?',(digest(bearer),time.time())) if self.development and not self.firebase else None
         if row: return row
         if self.firebase:
-            claims=self.firebase.verify(bearer)
+            claims=self.verify_identity(bearer)
             if self.repo.one('SELECT 1 FROM identity_deletions WHERE uid=?',(claims['uid'],)):
                 raise ApiError(401,'Sessão encerrada. Esta conta foi excluída.')
             row=self.repo.one('SELECT u.* FROM users u JOIN firebase_identities f ON f.user=u.id WHERE f.uid=?',(claims['uid'],))
@@ -81,10 +92,13 @@ class Service:
         if self.nickname_pending(u): raise ApiError(403,'Escolha seu apelido para entrar no feed.')
     def public(self,u,own=False):
         result={k:u[k] for k in ('id','name','bio','private')}
+        from demo_accounts import demo_identity
+        identity=self.repo.one('SELECT uid FROM firebase_identities WHERE user=?',(u['id'],))
+        result['isDemo']=bool(identity and demo_identity(identity['uid']))
         avatar=self.repo.one('SELECT media FROM profile_media WHERE user=?',(u['id'],))
         result['avatar']=avatar['media'] if avatar else None
         if age(u['birth'])<18: result['private']=1
-        if own: result.update({k:u[k] for k in ('email','verified','messages')},approved=int(self.approved(u)),needsGuardian=age(u['birth'])<18,needsNickname=self.nickname_pending(u),isAdmin=self.development and bool(self.repo.one('SELECT 1 FROM administrators WHERE user=?',(u['id'],))))
+        if own: result.update({k:u[k] for k in ('email','verified','messages')},approved=int(self.approved(u)),needsGuardian=age(u['birth'])<18,needsNickname=self.nickname_pending(u),isAdmin=self.administration and bool(self.repo.one('SELECT 1 FROM administrators WHERE user=?',(u['id'],))))
         if own: result['accountStatus']='suspended' if self.suspended(u['id']) else 'active'
         if own:
             from enrollment_review import current,consent
@@ -191,6 +205,11 @@ class Service:
     def _dispatch(self,method,path,data,bearer,ip,actor=None):
         r=self.repo
         parts=path.strip('/').split('/')
+        if path=='/demo/accounts' and method=='GET':
+            if not (self.allow_demo or self.development):raise ApiError(404,'Demonstração indisponível neste ambiente.')
+            self.limit(('demo.directory',ip),20,60)
+            from demo_accounts import directory
+            return {'items':directory(self.repo)}
         if path=='/health': return {'status':'ok','storage':'sqlite','development':self.development,'firebase':self.firebase is not None,'familyFlow':True,'isolatedIntegration':self.integration_test,'authEmulator':getattr(self.firebase,'emulated',False)}
         if path.startswith('/auth/'):
             if (self.firebase or not self.development) and path not in ('/auth/firebase','/auth/logout'):
@@ -198,7 +217,7 @@ class Service:
             self.limit(('auth',ip),30)
             if path=='/auth/firebase' and method=='POST':
                 if not self.firebase: raise ApiError(503,'Configure Firebase Admin na API antes de usar o login Firebase.')
-                claims=self.firebase.verify(bearer)
+                claims=self.verify_identity(bearer)
                 firebase_uid=claims['uid']; mail=email({'email':claims.get('email')})
                 if r.one('SELECT 1 FROM identity_deletions WHERE uid=?',(firebase_uid,)):
                     raise ApiError(401,'Esta conta foi excluída. Crie uma nova conta para voltar.')
@@ -315,7 +334,7 @@ class Service:
         if path=='/me' and method=='DELETE':
             identity=r.one('SELECT uid FROM firebase_identities WHERE user=?',(uid,))
             if identity:
-                claims=self.firebase.verify(bearer)
+                claims=self.verify_identity(bearer)
                 authenticated=claims.get('auth_time',0)
                 if claims['uid']!=identity['uid'] or not isinstance(authenticated,(float,int)) or not 0<=time.time()-authenticated<=300:
                     raise ApiError(401,'Confirme sua senha novamente antes de excluir a conta.','reauthentication_required')
@@ -342,7 +361,7 @@ class Service:
                 if not guardian_identity: raise ApiError(403,'O responsável precisa usar uma conta Firebase com e-mail confirmado.')
                 if hasattr(self.firebase,'verified_email') and not self.firebase.verified_email(guardian_identity['uid']): raise ApiError(403,'Confirme o e-mail do responsável antes de criar o perfil do menor.')
                 if data.get('consent') is not True: raise ApiError(400,'Confirme a autorização do vínculo.')
-                claims=self.firebase.verify(text(data,'childToken',1,10000))
+                claims=self.verify_identity(text(data,'childToken',1,10000))
                 mail=email({'email':claims.get('email')}); child_uid=claims['uid']
                 if mail==u['email']: raise ApiError(400,'O menor precisa de um e-mail diferente do responsável.')
                 name=text(data,'name',1,60); birth=text(data,'birth',10,10)

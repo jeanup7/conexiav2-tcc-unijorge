@@ -94,6 +94,7 @@ class _ProfileState extends State<PerfilInfantilScreen> {
           children: [
             ProfileHeading(
               name: user.name,
+              isDemo: user.isDemo,
               bio: user.bio,
               private: user.private,
               media: user.avatar,

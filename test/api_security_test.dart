@@ -7,6 +7,56 @@ import 'package:teste_app/core/api_client.dart';
 import 'package:teste_app/models/models.dart';
 
 void main() {
+  test('trailing slash in deployment URL does not break API routes', () async {
+    final api = ApiClient(
+      baseUrl: 'https://api.example.org/',
+      client: MockClient((request) async {
+        expect(request.url.toString(), 'https://api.example.org/me');
+        return http.Response('{}', 200);
+      }),
+    );
+    await api.request('GET', '/me');
+    api.close();
+  });
+  test(
+    'embedded URL credentials are rejected without sending a request',
+    () async {
+      var sent = false;
+      final api = ApiClient(
+        baseUrl: 'https://user:secret@example.com',
+        client: MockClient((_) async {
+          sent = true;
+          return http.Response('{}', 200);
+        }),
+      );
+      await expectLater(
+        api.request('GET', '/me'),
+        throwsA(isA<ApiException>()),
+      );
+      expect(sent, isFalse);
+      api.close();
+    },
+  );
+
+  test(
+    'missing API configuration is rejected before sending credentials',
+    () async {
+      var sent = false;
+      final api = ApiClient(
+        baseUrl: '',
+        client: MockClient((_) async {
+          sent = true;
+          return http.Response('{}', 200);
+        }),
+      );
+      await expectLater(
+        api.request('GET', '/me'),
+        throwsA(isA<ApiException>()),
+      );
+      expect(sent, isFalse);
+      api.close();
+    },
+  );
   test(
     'remote cleartext transport is rejected before sending credentials',
     () async {

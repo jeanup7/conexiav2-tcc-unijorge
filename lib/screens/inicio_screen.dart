@@ -6,6 +6,7 @@ import 'nickname_setup.dart';
 import 'social/feed_preview_screen.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../widgets/common.dart';
@@ -24,7 +25,19 @@ class InicioScreen extends StatefulWidget {
   State<InicioScreen> createState() => _InicioScreenState();
 }
 
-class _InicioScreenState extends State<InicioScreen> {
+class _InicioScreenState extends State<InicioScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController tabMotion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+    value: 1,
+  );
+  @override
+  void dispose() {
+    tabMotion.dispose();
+    super.dispose();
+  }
+
   int selected = 0;
   final visited = <int>{0};
   @override
@@ -207,15 +220,18 @@ class _InicioScreenState extends State<InicioScreen> {
                   ),
                 ],
               )
-            : IndexedStack(
-                index: selected,
-                children: List.generate(
-                  pages.length,
-                  (index) => TickerMode(
-                    enabled: selected == index,
-                    child: visited.contains(index)
-                        ? pages[index]
-                        : const SizedBox.shrink(),
+            : FadeTransition(
+                opacity: Tween<double>(begin: .85, end: 1).animate(tabMotion),
+                child: IndexedStack(
+                  index: selected,
+                  children: List.generate(
+                    pages.length,
+                    (index) => TickerMode(
+                      enabled: selected == index,
+                      child: visited.contains(index)
+                          ? pages[index]
+                          : const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),
@@ -234,6 +250,12 @@ class _InicioScreenState extends State<InicioScreen> {
           ? ConexiaCompass(
               selectedIndex: selected,
               onDestinationSelected: (v) => setState(() {
+                if (selected != v) {
+                  HapticFeedback.selectionClick();
+                  if (!MediaQuery.disableAnimationsOf(context)) {
+                    tabMotion.forward(from: 0);
+                  }
+                }
                 selected = v;
                 visited.add(v);
               }),

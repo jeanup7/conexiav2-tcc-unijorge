@@ -7,7 +7,7 @@ import 'repositories/child_registration.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-import 'firebase_options.dart';
+import 'core/firebase_configuration.dart';
 import 'repositories/firebase_auth_gateway.dart';
 
 import 'package:flutter/material.dart';
@@ -46,7 +46,7 @@ class _Bootstrap extends StatefulWidget {
 class _BootstrapState extends State<_Bootstrap> {
   late Future<FirebaseApp> initialization = initialize();
   Future<FirebaseApp> initialize() async =>
-      Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+      Firebase.initializeApp(options: firebaseForEnvironment());
   @override
   Widget build(BuildContext context) => FutureBuilder<FirebaseApp>(
     future: initialization,
@@ -64,7 +64,7 @@ class _BootstrapState extends State<_Bootstrap> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Text(
-                          'Não foi possível iniciar o aplicativo. Confira sua conexão e tente novamente.',
+                          'Não foi possível iniciar o aplicativo. Confira a conexão e a configuração do ambiente.',
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 16),

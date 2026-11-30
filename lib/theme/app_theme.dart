@@ -25,6 +25,14 @@ ThemeData conexiaTheme({Brightness brightness = Brightness.light}) {
   return base.copyWith(
     scaffoldBackgroundColor: scheme.surface,
     splashFactory: InkSparkle.splashFactory,
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: scheme.surfaceContainer,
+      modalBackgroundColor: scheme.surfaceContainer,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+    ),
     dividerTheme: DividerThemeData(
       color: scheme.outlineVariant,
       thickness: 1,

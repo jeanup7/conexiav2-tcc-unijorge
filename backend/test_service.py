@@ -177,7 +177,7 @@ class SafetyTests(unittest.TestCase):
         self.expect(404,lambda:self.call('GET','/posts',{'user':owner},self.b))
         self.connect()
         profile=self.call('GET','/profiles/'+owner,session=self.b)
-        self.assertEqual({'id','name','bio','private','avatar'},set(profile))
+        self.assertEqual({'id','name','bio','private','avatar','isDemo'},set(profile))
         self.call('POST','/posts',{'text':'other'},self.b)
         for i in range(3): self.call('POST','/posts',{'text':str(i)})
         first=self.call('GET','/posts',{'user':owner,'limit':'2'},self.b)

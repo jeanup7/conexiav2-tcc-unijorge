@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../models/models.dart';
 import '../../models/content_categories.dart';
@@ -29,6 +30,11 @@ class SocialPostCard extends StatefulWidget {
 
 class _SocialPostCardState extends State<SocialPostCard> {
   bool saved = false;
+  void react() {
+    HapticFeedback.selectionClick();
+    widget.onAction('like');
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.post;
@@ -151,7 +157,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
                   photos: p.photos,
                   aspectRatio: variant == 0 ? 1.65 : 1.25,
                   onDoubleTap: () {
-                    if (!p.liked) widget.onAction('like');
+                    if (!p.liked) react();
                   },
                 ),
               ),
@@ -165,7 +171,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
                 _action(
                   p.liked ? 'Retirar impulso' : 'Dar impulso',
                   Icons.bolt,
-                  () => widget.onAction('like'),
+                  react,
                   label: '${p.likes}',
                   active: p.liked,
                 ),
@@ -247,7 +253,15 @@ class _SocialPostCardState extends State<SocialPostCard> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 24),
+              TweenAnimationBuilder<double>(
+                key: ValueKey(active),
+                tween: Tween(begin: active ? 1.2 : 1, end: 1),
+                duration: ConexiaMotion.duration(context, 260),
+                curve: Curves.easeOutCubic,
+                builder: (_, scale, child) =>
+                    Transform.scale(scale: scale, child: child),
+                child: Icon(icon, size: 24),
+              ),
               if (label != null) ...[SizedBox(width: 6), Text(label)],
             ],
           ),

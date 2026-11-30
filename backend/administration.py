@@ -1,12 +1,12 @@
-"""Local development moderation. Roles are granted on the backend host only."""
+"""Moderation with roles provisioned on the trusted backend host only."""
 import time
 from security import ApiError, age, digest, token, text
 
 
 def dispatch_admin(service, actor, method, path, data):
     repo = service.repo
-    if not service.development or not repo.one('SELECT 1 FROM administrators WHERE user=?', (actor['id'],)):
-        raise ApiError(403, 'Acesso restrito à administração local.')
+    if not service.administration or not repo.one('SELECT 1 FROM administrators WHERE user=?', (actor['id'],)):
+        raise ApiError(403, 'Acesso restrito à administração autorizada.')
     service.active(actor)
     if age(actor['birth']) < 18:
         raise ApiError(403, 'A administração exige uma conta adulta.')

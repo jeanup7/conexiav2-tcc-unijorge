@@ -55,6 +55,72 @@ http.Response json(Object value, [int status = 200]) =>
 
 void main() {
   testWidgets(
+    'simulated exposure is labeled and is not presented as schoolwork',
+    (tester) async {
+      final state = stateFor(
+        (request) async => json({
+          'child': {'id': 'c', 'name': 'Aluno de teste'},
+          'scope': 'history',
+          'categories': [
+            {'category': 'art', 'count': 1},
+          ],
+          'total': 1,
+          'simulatedCount': 1,
+          'notice': 'Visualizações de conteúdo.',
+          'history': [
+            {'category': 'art', 'seenAt': 1700000000, 'simulated': true},
+          ],
+        }),
+      );
+      addTearDown(state.dispose);
+      await mount(tester, state, const SchoolActivityScreen(childId: 'c'));
+      expect(find.text('Acompanhamento do feed'), findsOneWidget);
+      expect(find.textContaining('Dados de teste: 1'), findsOneWidget);
+      await tester.scrollUntilVisible(find.textContaining('• Simulado'), 160);
+      expect(find.textContaining('• Simulado'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('tutor list refreshes on resume and removes revoked students', (
+    tester,
+  ) async {
+    var allowed = true;
+    final state = stateFor(
+      (request) async => request.url.path == '/school/invitations'
+          ? json({'items': []})
+          : json({
+              'items': allowed
+                  ? [
+                      {
+                        'id': 'c',
+                        'name': 'Aluno revogável',
+                        'scope': 'summary',
+                      },
+                    ]
+                  : [],
+            }),
+    );
+    addTearDown(state.dispose);
+    await mount(tester, state, const SchoolHubScreen());
+    expect(find.text('Aluno revogável'), findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(
+      AppLifecycleState.paused,
+    );
+    allowed = false;
+    tester.binding.handleAppLifecycleStateChanged(
+      AppLifecycleState.resumed,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Aluno revogável'), findsNothing);
+    expect(
+      find.textContaining('Nenhum acompanhamento liberado'),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
     'guardian invitation requires contact selection and explicit consent',
     (tester) async {
       SchoolData? sent;
@@ -263,7 +329,7 @@ void main() {
       await tester.ensureVisible(find.text('Aluno'));
       await tester.tap(find.text('Aluno'));
       await tester.pumpAndSettle();
-      expect(find.text('2 registros no período'), findsOneWidget);
+      expect(find.text('2 visualizações no período'), findsOneWidget);
       expect(find.text('Registros recentes'), findsNothing);
       expect(tester.takeException(), isNull);
     },
@@ -294,7 +360,7 @@ void main() {
       await tester.tap(find.byTooltip('Atualizar acompanhamento'));
       await tester.pumpAndSettle();
       expect(find.text('Aluno privado'), findsNothing);
-      expect(find.text('4 registros no período'), findsNothing);
+      expect(find.text('4 visualizações no período'), findsNothing);
       expect(find.text('Tentar novamente'), findsOneWidget);
       allowed = true;
       await tester.tap(find.text('Tentar novamente'));

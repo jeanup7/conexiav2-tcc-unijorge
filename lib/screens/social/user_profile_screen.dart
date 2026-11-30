@@ -53,7 +53,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
   }
 
-  Widget content(String name, String bio, bool private, {String? media}) {
+  Widget content(
+    String name,
+    String bio,
+    bool private, {
+    String? media,
+    bool isDemo = false,
+  }) {
     final local = widget.store?.forUser(widget.userId) ?? [];
     final photo = widget.store?.profiles
         .where((p) => p.id == widget.userId)
@@ -72,6 +78,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           gradient: ConexiaPalette.of(context).hero,
           child: ProfileHeading(
             name: name,
+            isDemo: isDemo,
             bio: bio,
             private: private,
             media: media,
@@ -206,6 +213,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             s.data!['bio'] as String,
             s.data!['private'] == 1,
             media: s.data!['avatar'] as String?,
+            isDemo: s.data!['isDemo'] == true,
           );
         },
       );

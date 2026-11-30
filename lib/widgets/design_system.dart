@@ -183,7 +183,7 @@ class BusyButton extends StatelessWidget {
                     ),
                   ),
                   SizedBox(width: 10),
-                  Text(label),
+                  Flexible(child: Text(label, textAlign: TextAlign.center)),
                 ],
               )
             : Row(

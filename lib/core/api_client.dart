@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:http/http.dart' as http;
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 
 class ApiException implements Exception {
   const ApiException(this.message, [this.status = 0, this.code]);
@@ -18,11 +19,12 @@ class ApiClient {
   ApiClient({http.Client? client, String? baseUrl})
     : client = client ?? http.Client(),
       baseUrl =
-          baseUrl ??
-          const String.fromEnvironment(
-            'API_URL',
-            defaultValue: 'http://127.0.0.1:8080',
-          );
+          (baseUrl ??
+                  const String.fromEnvironment(
+                    'API_URL',
+                    defaultValue: kReleaseMode ? '' : 'http://127.0.0.1:8080',
+                  ))
+              .replaceFirst(RegExp(r'/+$'), '');
   final http.Client client;
   final String baseUrl;
   String? accessToken;
@@ -131,8 +133,18 @@ class ApiClient {
   ) async {
     checkSession(version);
     final uri = Uri.parse('$baseUrl$path');
+    if (baseUrl.isEmpty ||
+        !path.startsWith('/') ||
+        path.startsWith('//') ||
+        uri.userInfo.isNotEmpty ||
+        uri.host.isEmpty) {
+      throw const ApiException(
+        'Configure o endereço HTTPS da API para este ambiente.',
+      );
+    }
     if (uri.scheme != 'https' &&
-        !(uri.scheme == 'http' &&
+        !(!kReleaseMode &&
+            uri.scheme == 'http' &&
             const {'localhost', '127.0.0.1', '10.0.2.2'}.contains(uri.host))) {
       throw const ApiException('A conexão com o servidor deve usar HTTPS.');
     }

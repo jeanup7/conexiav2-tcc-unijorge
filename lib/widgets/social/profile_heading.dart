@@ -12,9 +12,11 @@ class ProfileHeading extends StatelessWidget {
     this.image,
     this.count,
     this.hasMore = false,
+    this.isDemo = false,
   });
   final String name, bio;
   final bool private, hasMore;
+  final bool isDemo;
   final String? media;
   final ImageProvider? image;
   final int? count;
@@ -37,6 +39,11 @@ class ProfileHeading extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(name, style: Theme.of(context).textTheme.titleLarge),
+                if (isDemo)
+                  const Chip(
+                    label: Text('Demo'),
+                    visualDensity: VisualDensity.compact,
+                  ),
                 const SizedBox(height: 6),
                 Text(
                   private ? 'Perfil privado' : 'Perfil público',

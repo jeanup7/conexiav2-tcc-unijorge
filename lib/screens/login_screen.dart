@@ -3,6 +3,7 @@ import '../theme/design_tokens.dart';
 import 'social/feed_preview_screen.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import '../widgets/common.dart';
 import 'verification_screen.dart';
@@ -16,7 +17,107 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final email = TextEditingController(), password = TextEditingController();
   final form = GlobalKey<FormState>();
-  bool busy = false, obscure = true;
+  bool busy = false, obscure = true, demoOpen = false;
+  Future<void> demoAccess() async {
+    if (busy || demoOpen) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      busy = true;
+      demoOpen = true;
+    });
+    try {
+      final response = await AppScope.of(context).api
+          .request('GET', '/demo/accounts');
+      if (!mounted) return;
+      setState(() => busy = false);
+      final accounts = (response['items'] as List).cast<Map<String, dynamic>>();
+      const priority = [
+        'Administrador',
+        'Responsável',
+        'Menor ativo',
+        'Menor pendente',
+        'Menor em correção',
+        'Tutor',
+        'E-mail pendente',
+        'Conta suspensa',
+        'Padrão',
+      ];
+      accounts.sort(
+        (a, b) => priority
+            .indexOf(a['role'] ?? 'Padrão')
+            .compareTo(priority.indexOf(b['role'] ?? 'Padrão')),
+      );
+      final selected = await showModalBottomSheet<String>(
+        context: context,
+        useSafeArea: true,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (context) => SizedBox(
+          height: MediaQuery.sizeOf(context).height * .7,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  'Contas de demonstração',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20),
+                child: Text(
+                  'Dados fictícios. Selecione a conta e use a senha de teste fornecida pelo organizador.',
+                ),
+              ),
+              Expanded(
+                child: accounts.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'Nenhuma conta demo cadastrada neste ambiente.',
+                        ),
+                      )
+                    : ListView.builder(
+                        itemCount: accounts.length,
+                        itemBuilder: (context, index) {
+                          final account = accounts[index];
+                          return ListTile(
+                            title: Text(account['name'] as String),
+                            subtitle: Text(
+                              '${account['role'] ?? "Padrão"} • ${account['email']}\n${account['scenario'] ?? "Publicações e interações"}',
+                            ),
+                            isThreeLine: true,
+                            trailing: const Chip(label: Text('Demo')),
+                            onTap: () => Navigator.pop(
+                              context,
+                              account['email'] as String,
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (mounted && selected != null) {
+        email.text = selected;
+        showFeedback(
+          context,
+          'Conta selecionada. Informe a senha demo e toque em Entrar.',
+        );
+      }
+    } catch (e) {
+      if (mounted) showFeedback(context, e);
+    } finally {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          demoOpen = false;
+        });
+      }
+    }
+  }
+
   String? error;
   @override
   void dispose() {
@@ -163,6 +264,18 @@ class _LoginScreenState extends State<LoginScreen> {
                               icon: Icons.arrow_forward_rounded,
                             ),
                             SizedBox(height: 12),
+                            if (const bool.fromEnvironment(
+                              'DEMO_ACCESS',
+                              defaultValue: !kReleaseMode,
+                            ))
+                              TextButton.icon(
+                                onPressed: busy ? null : demoAccess,
+                                icon: const Icon(
+                                  Icons.science_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Acesso Rápido Demo'),
+                              ),
                             OutlinedButton.icon(
                               onPressed: busy
                                   ? null

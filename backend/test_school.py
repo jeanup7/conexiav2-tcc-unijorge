@@ -12,6 +12,8 @@ class SchoolTests(unittest.TestCase):
             self.r.execute('INSERT INTO users(id,email,password,name,birth,verified,messages) VALUES(?,?,?,?,?,1,1)',(uid,uid+'@example.com','unused',uid,birth))
             self.r.execute('INSERT INTO firebase_identities VALUES(?,?)',(uid,uid))
         self.r.execute("INSERT INTO guardian_links VALUES('child','parent','Private child name',1,'active',?)",(time.time(),))
+        self.r.execute("INSERT INTO contacts VALUES('parent','tutor',1)")
+        self.r.execute("INSERT INTO contacts VALUES('tutor','parent',1)")
         self.s=Service(self.r,development=True,firebase=Identity())
     def call(self,method,path,data=None,who='parent'):return self.s.dispatch(method,path,data or {},who)
     def denied(self,status,fn):
@@ -68,7 +70,10 @@ class SchoolTests(unittest.TestCase):
         self.denied(403,lambda:self.call('GET','/school/children/child/activity',who='tutor'))
     def test_history_minimization_export_and_delete(self):
         self.activate('history')
-        for i,stamp in enumerate([time.time()-86400,time.time()+.01]):
+        now=time.time()
+        self.r.execute('UPDATE tutor_links SET updated=?',(now-120,))
+        self.r.execute('UPDATE school_privacy SET updated=?',(now-120,))
+        for i,stamp in enumerate([now-86400,now-60,now+3600]):
             self.r.execute('INSERT INTO feed_views VALUES(?,?,NULL,?,?,?,?,?)',(str(i),'child','post'+str(i),'art','2026-10-26',stamp,stamp))
         result=self.call('GET','/school/children/child/activity',who='tutor')
         self.assertEqual(result['total'],1)
@@ -77,4 +82,28 @@ class SchoolTests(unittest.TestCase):
         self.r.execute("DELETE FROM users WHERE id='child'")
         self.assertEqual(self.r.rows('SELECT * FROM tutor_links'),[])
         self.assertEqual(self.r.rows('PRAGMA foreign_key_check'),[])
+    def test_direct_invitation_cannot_bypass_approved_contacts(self):
+        self.r.execute('DELETE FROM contacts')
+        self.denied(403,self.invite)
+        self.assertEqual(self.r.rows('SELECT * FROM tutor_links'),[])
+        self.r.execute("INSERT INTO contacts VALUES('parent','tutor',1)")
+        self.denied(403,self.invite)
+    def test_acceptance_rechecks_contact_and_allows_declining(self):
+        rid=self.invite()
+        self.r.execute('DELETE FROM contacts')
+        self.denied(403,lambda:self.call('POST','/school/invitations/'+rid+'/decision',{'accept':True},'tutor'))
+        self.assertEqual(self.call('POST','/school/invitations/'+rid+'/decision',{'accept':False},'tutor')['state'],'declined')
+    def test_activity_identifies_simulated_records_without_exposing_ids(self):
+        self.activate('history')
+        now=time.time()
+        self.r.execute('UPDATE tutor_links SET updated=?',(now-120,))
+        self.r.execute('UPDATE school_privacy SET updated=?',(now-120,))
+        for rid in ['real-view','conexia-classroom-qa-v1-activity-fixture']:
+            self.r.execute('INSERT INTO feed_views VALUES(?,?,NULL,?,?,?,?,?)',(rid,'child',rid,'art','2026-11-30',now-30,now-29))
+        result=self.call('GET','/school/children/child/activity',who='tutor')
+        self.assertEqual(result['total'],2)
+        self.assertEqual(result['simulatedCount'],1)
+        self.assertEqual(result['categories'][0]['simulatedCount'],1)
+        self.assertEqual(sum(v.get('simulated',False) for v in result['history']),1)
+        self.assertTrue(all('id' not in entry for entry in result['history']))
 if __name__=='__main__':unittest.main()
