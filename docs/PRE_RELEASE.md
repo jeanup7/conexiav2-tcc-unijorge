@@ -1,5 +1,25 @@
 # Pré-lançamento: configuração e bloqueios operacionais
 
+## Firebase Spark com mídia no Railway
+
+Para a demonstração sem Firebase Storage, use `.env.spark.example` como referência
+e configure `CONEXIA_MEDIA_STORAGE=sqlite`. As imagens permanecem como BLOB no
+SQLite, servido exclusivamente pelas rotas autenticadas da API. A captura da
+revisão permanece criptografada em sua tabela temporária; sua chave continua
+obrigatória. Não há diretório público de fotos nem alteração das permissões.
+
+Nesse modo `CONEXIA_MEDIA_BUCKET` não é necessário. A inicialização recusa banco
+com referências ou operações de mídia em nuvem pendentes; não converte nem apaga
+objetos existentes silenciosamente. O padrão `firebase` continua exigindo bucket.
+
+Monte `/data` com permissão para o usuário do container, mantenha uma instância
+e faça backups consistentes do banco, rate limits e chave. O volume não substitui
+backup. Antes do deploy, importe a cópia de demonstração e a chave original,
+disponibilize a credencial Firebase Admin como arquivo privado e configure a
+origem HTTPS real. Criar a variável com o caminho não envia o arquivo ao servidor.
+O armazenamento consome espaço do Railway; essa alternativa não elimina o custo
+da hospedagem nem altera automaticamente o faturamento do Google.
+
 ## Demonstração na nuvem
 
 Use uma implantação e um banco separados com `CONEXIA_ENV=demo` para preservar
@@ -9,7 +29,8 @@ identidade reservada, nunca por um campo editável do perfil. Produção continu
 recusando QA; demonstração admite esses 15 UIDs e os oito papéis reservados do
 lote `conexia-e2e-demo-v1`. Veja `docs/DEMO_E2E.md` para o seed integrado.
 Não copie o banco da demonstração para produção nem use dados de pessoas reais
-no ambiente demo. As demais exigências HTTPS, Storage privado e chave persistem.
+no ambiente demo. HTTPS e chave persistem; Storage privado é exigido somente
+com `CONEXIA_MEDIA_STORAGE=firebase`.
 
 No build de demonstração adicione `"DEMO_ACCESS": "true"` ao JSON público.
 `GET /demo/accounts` fornece apenas nome, e-mail reservado e marcação demo,
@@ -23,7 +44,8 @@ uma senha compartilhada nem oferece acesso anônimo ao conteúdo privado.
 fornecidas pelo ambiente. `.env.example` contém somente nomes e placeholders.
 Use Firebase de produção separado, banco vazio sem seeds e volume persistente
 local `/data`. A API recusa emulador, modo de desenvolvimento, visão experimental,
-origens sem HTTPS, desativação da revisão e ausência de bucket privado/chave.
+origens sem HTTPS, desativação da revisão e ausência de chave. O modo de mídia
+`firebase` exige bucket privado; `sqlite` mantém as imagens no banco persistente.
 Firebase Admin usa ADC/identidade de workload ou credencial montada em segredo.
 
 Gere a chave Fernet uma vez em ambiente seguro, monte-a no caminho informado e

@@ -52,6 +52,7 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+!.env.spark.example
 *.sqlite3
 *.sqlite3-*
 

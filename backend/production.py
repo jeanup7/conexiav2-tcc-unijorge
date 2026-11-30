@@ -30,7 +30,11 @@ def settings(env):
     for key in ('FIREBASE_AUTH_EMULATOR_HOST', 'CONEXIA_LEGACY_AUTH', 'CONEXIA_INTEGRATION_TEST', 'CONEXIA_VISION_MODELS'):
         if env.get(key):
             raise ValueError('Development features must be absent: '+key)
-    for key in ('FIREBASE_PROJECT_ID', 'DATABASE_PATH', 'CONEXIA_REVIEW_KEY_FILE', 'CONEXIA_MEDIA_BUCKET', 'ALLOWED_ORIGINS'):
+    mode=env.get('CONEXIA_MEDIA_STORAGE','firebase')
+    if mode not in ('firebase','sqlite'):raise ValueError('CONEXIA_MEDIA_STORAGE must be firebase or sqlite')
+    required=('FIREBASE_PROJECT_ID', 'DATABASE_PATH', 'CONEXIA_REVIEW_KEY_FILE', 'ALLOWED_ORIGINS')
+    if mode=='firebase':required+=('CONEXIA_MEDIA_BUCKET',)
+    for key in required:
         if not env.get(key):
             raise ValueError('Missing production configuration: '+key)
     if env.get('CONEXIA_REVIEW_REQUIRED', '1') != '1':
@@ -109,8 +113,10 @@ class Application:
 def create_application():
     origins=settings(os.environ)
     identity=FirebaseIdentity(os.environ['FIREBASE_PROJECT_ID'])
-    from media_storage import FirebaseMediaStorage
-    storage=FirebaseMediaStorage(identity.app,os.environ['CONEXIA_MEDIA_BUCKET'])
+    storage=None
+    if os.environ.get('CONEXIA_MEDIA_STORAGE','firebase')=='firebase':
+        from media_storage import FirebaseMediaStorage
+        storage=FirebaseMediaStorage(identity.app,os.environ['CONEXIA_MEDIA_BUCKET'])
     # Key must already exist in a secret mount. Never generate an ephemeral key.
     key=Path(os.environ['CONEXIA_REVIEW_KEY_FILE'])
     vault=ReviewVault(key.read_bytes().strip())
@@ -118,6 +124,12 @@ def create_application():
     db.parent.mkdir(parents=True,exist_ok=True)
     repo=Repository(str(db))
     try:
+        if storage is None and (
+                repo.one('SELECT 1 FROM media_objects LIMIT 1') or
+                repo.one('SELECT 1 FROM media_transfers LIMIT 1') or
+                repo.one('SELECT 1 FROM media_uploads LIMIT 1') or
+                repo.one('SELECT 1 FROM media_deletions LIMIT 1')):
+            raise ValueError('SQLite media mode requires a database without cloud objects or pending cloud jobs; reconcile the migration before switching storage.')
         if os.environ['CONEXIA_ENV']=='production' and (repo.one("SELECT 1 FROM firebase_identities WHERE uid LIKE 'conexia-%qa%' OR uid LIKE 'conexia-manual15-%' OR uid LIKE 'conexia-e2e-demo-v1-%'") or repo.one('SELECT 1 FROM seed_runs LIMIT 1')):
             raise ValueError('Use a separate production database without QA accounts or seeds')
         service=PersistentService(repo, rate_limit_path=str(db)+'.limits.sqlite3', firebase=identity, administration=True, media_storage=storage,

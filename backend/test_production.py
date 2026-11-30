@@ -10,6 +10,37 @@ from test_school import Identity
 
 
 class ProductionTests(unittest.TestCase):
+    def test_spark_mode_does_not_require_bucket_and_rejects_unknown_storage(self):
+        config=self.config()|{'CONEXIA_MEDIA_STORAGE':'sqlite'}
+        del config['CONEXIA_MEDIA_BUCKET']
+        settings(config)
+        with self.assertRaises(ValueError):settings(config|{'CONEXIA_MEDIA_STORAGE':'firebase'})
+        with self.assertRaises(ValueError):settings(config|{'CONEXIA_MEDIA_STORAGE':'typo'})
+
+    def test_sqlite_factory_uploads_private_media_and_rejects_cloud_references(self):
+        import os,base64
+        from unittest.mock import patch
+        from cryptography.fernet import Fernet
+        from production import create_application
+        from seed_demo_e2e import picture
+        with tempfile.TemporaryDirectory() as folder:
+            key=Path(folder)/'review.key';key.write_bytes(Fernet.generate_key())
+            config=self.config()|dict(CONEXIA_MEDIA_STORAGE='sqlite',DATABASE_PATH=str(Path(folder)/'data.sqlite3'),CONEXIA_REVIEW_KEY_FILE=str(key))
+            del config['CONEXIA_MEDIA_BUCKET']
+            with patch.dict(os.environ,config,clear=True),patch('production.FirebaseIdentity',return_value=Identity()),patch('media_storage.FirebaseMediaStorage') as cloud:
+                app=create_application()
+                try:
+                    s=app.service
+                    profile=s.dispatch('POST','/auth/firebase',dict(name='Adult',birth='1990-01-01'),'adult')['user']
+                    media=s.dispatch('POST','/media',dict(mime='image/jpeg',data=base64.b64encode(picture('TEST',1)).decode()),'adult')['id']
+                    self.assertIsNone(s.media_storage)
+                    self.assertTrue(s.repo.one('SELECT length(data) n FROM media WHERE id=?',(media,))['n'])
+                    self.assertEqual(s.repo.rows('SELECT * FROM media_uploads'),[])
+                    self.assertTrue(s.dispatch('GET','/media/'+media,{},'adult')['data'])
+                    s.repo.execute('INSERT INTO media_objects VALUES(?,?,?,?,?,?)',(media,'bucket','object','1',100,'digest'))
+                    cloud.assert_not_called()
+                finally:s.repo.db.close();s._limit_db.close()
+                with self.assertRaisesRegex(ValueError,'cloud objects'):create_application()
     def test_demo_access_is_explicit_and_does_not_return_passwords(self):
         s=self.service()
         class DemoIdentity(Identity):
