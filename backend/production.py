@@ -32,7 +32,8 @@ def settings(env):
             raise ValueError('Development features must be absent: '+key)
     mode=env.get('CONEXIA_MEDIA_STORAGE','firebase')
     if mode not in ('firebase','sqlite'):raise ValueError('CONEXIA_MEDIA_STORAGE must be firebase or sqlite')
-    required=('FIREBASE_PROJECT_ID', 'DATABASE_PATH', 'CONEXIA_REVIEW_KEY_FILE', 'ALLOWED_ORIGINS')
+    required=('FIREBASE_PROJECT_ID', 'DATABASE_PATH', 'ALLOWED_ORIGINS')
+    if not env.get('CONEXIA_REVIEW_KEY'):required+=('CONEXIA_REVIEW_KEY_FILE',)
     if mode=='firebase':required+=('CONEXIA_MEDIA_BUCKET',)
     for key in required:
         if not env.get(key):
@@ -40,7 +41,7 @@ def settings(env):
     if env.get('CONEXIA_REVIEW_REQUIRED', '1') != '1':
         raise ValueError('Enrollment review is mandatory in production')
     for key in ('DATABASE_PATH', 'CONEXIA_REVIEW_KEY_FILE'):
-        if not Path(env[key]).is_absolute():
+        if env.get(key) and not Path(env[key]).is_absolute():
             raise ValueError(key+' requires an absolute persistent path')
     origins=set(v.strip() for v in env['ALLOWED_ORIGINS'].split(',') if v.strip())
     for origin in origins:
@@ -118,12 +119,15 @@ def create_application():
         from media_storage import FirebaseMediaStorage
         storage=FirebaseMediaStorage(identity.app,os.environ['CONEXIA_MEDIA_BUCKET'])
     # Key must already exist in a secret mount. Never generate an ephemeral key.
-    key=Path(os.environ['CONEXIA_REVIEW_KEY_FILE'])
-    vault=ReviewVault(key.read_bytes().strip())
+    secret=os.environ.get('CONEXIA_REVIEW_KEY')
+    vault=ReviewVault(secret.encode() if secret else Path(os.environ['CONEXIA_REVIEW_KEY_FILE']).read_bytes().strip())
     db=Path(os.environ['DATABASE_PATH'])
     db.parent.mkdir(parents=True,exist_ok=True)
     repo=Repository(str(db))
     try:
+        for photo in repo.rows('SELECT cipher FROM review_photos'):
+            try:vault.decrypt(photo['cipher'])
+            except Exception:raise ValueError('A chave configurada não abre as capturas existentes; restaure a chave original.') from None
         if storage is None and (
                 repo.one('SELECT 1 FROM media_objects LIMIT 1') or
                 repo.one('SELECT 1 FROM media_transfers LIMIT 1') or
@@ -143,6 +147,16 @@ def create_application():
 def main():
     from dotenv import load_dotenv
     load_dotenv(override=False)
+    if os.environ.get('CONEXIA_MAINTENANCE')=='1':
+        settings(os.environ)
+        from waitress import serve
+        def maintenance_app(env,start):
+            healthy=env.get('PATH_INFO')=='/health'
+            body=b'{"status":"maintenance"}'
+            start('200 OK' if healthy else '503 Service Unavailable',[('Content-Type','application/json'),('Cache-Control','no-store'),('Content-Length',str(len(body)))])
+            return [body]
+        serve(maintenance_app,host=os.environ.get('HOST','0.0.0.0'),port=int(os.environ.get('PORT','8080')),threads=2,max_request_body_size=1024,expose_tracebacks=False)
+        return
     app=create_application()
     stop=Event()
     def maintenance():

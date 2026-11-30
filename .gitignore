@@ -71,6 +71,7 @@ backend/.venv-vision/
 *.review.key
 review.key
 config/frontend.json
+config/android.json
 android/key.properties
 *.jks
 *.keystore

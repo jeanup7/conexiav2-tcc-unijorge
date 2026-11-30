@@ -1,6 +1,7 @@
 """Server-only Firebase identity verification. Never trust client email/verified flags."""
 from security import ApiError
 import os
+import json
 from urllib.parse import urlsplit
 
 def validate_emulator_environment(project_id):
@@ -14,7 +15,7 @@ def validate_emulator_environment(project_id):
     except ValueError:valid=False
     if not (valid and project_id.startswith('demo-') and os.environ.get('CONEXIA_DEV')=='1'
             and os.environ.get('CONEXIA_INTEGRATION_TEST')=='1' and not os.environ.get('CONEXIA_MEDIA_BUCKET')
-            and not os.environ.get('GOOGLE_APPLICATION_CREDENTIALS')):
+            and not os.environ.get('GOOGLE_APPLICATION_CREDENTIALS') and not os.environ.get('FIREBASE_ADMIN_JSON')):
         raise ValueError('Auth Emulator requires an isolated local demo project without cloud credentials or Storage')
     return True
 
@@ -24,7 +25,16 @@ class FirebaseIdentity:
         import firebase_admin
         from firebase_admin import auth
         self.auth = auth
-        self.app = firebase_admin.initialize_app(options={'projectId': project_id}, name='conexia-api')
+        credential=None
+        if os.environ.get('FIREBASE_ADMIN_JSON'):
+            try:
+                value=json.loads(os.environ['FIREBASE_ADMIN_JSON'])
+                if value.get('type')!='service_account' or value.get('project_id')!=project_id:
+                    raise ValueError('Project mismatch')
+                credential=firebase_admin.credentials.Certificate(value)
+            except Exception:
+                raise ValueError('Credencial privada Firebase inválida ou de outro projeto.') from None
+        self.app = firebase_admin.initialize_app(credential, options={'projectId': project_id}, name='conexia-api')
         # Fail at startup if server credentials have not been configured.
         if not self.emulated:self.app.credential.get_credential()
 

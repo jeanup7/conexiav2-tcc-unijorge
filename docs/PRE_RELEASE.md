@@ -1,5 +1,35 @@
 # Pré-lançamento: configuração e bloqueios operacionais
 
+## Inicialização no Railway
+
+O CMD do container usa `backend/runtime.py`. Quando a plataforma monta o volume
+como root, configure `RAILWAY_RUN_UID=0`: o inicializador prepara somente os
+diretórios/arquivos conhecidos de `/data` e reduz o processo HTTP para UID 10001.
+Não use um comando alternativo que pule esse inicializador.
+
+Os segredos podem ser fornecidos por variáveis privadas `FIREBASE_ADMIN_JSON`
+(JSON completo da conta de serviço) e `CONEXIA_REVIEW_KEY` (chave Fernet original).
+Eles são usados em memória; não devem ser incluídos no frontend, Dockerfile,
+histórico do shell ou Git. Arquivos privados montados continuam sendo aceitos.
+O inicializador confere a chave contra as capturas existentes antes de servir.
+
+`scripts/configure_railway_private.py` confere o projeto vinculado e envia os
+valores por stdin, sem mostrar conteúdos nem colocá-los nos argumentos. O modo
+padrão apenas valida; `--apply` envia, sem disparar deploys. O destino demo deve
+ser explicitamente informado por UUIDs de projeto, serviço e ambiente.
+
+Para a primeira carga, mantenha `CONEXIA_MAINTENANCE=1`: somente `/health`
+responde 200 com `status=maintenance`; as demais rotas retornam 503 e o banco
+não fica aberto. Exporte com `backend/cloud_data.py export` para um arquivo
+fora do repositório. O exportador preserva a origem, seleciona as 23 identidades
+demo e remove sessões, exclusões remotas pendentes e dados de outras contas.
+
+Transfira o snapshot validado para `/data/incoming/`, execute o subcomando
+`import` no container e só então remova o modo de manutenção/reimplante.
+A importação exige demo/manutenção, verifica integridade e chave das capturas,
+recusa destino já existente e registra um hash para impedir repetição destrutiva.
+O volume não é incluído no Git nem na imagem Docker.
+
 ## Firebase Spark com mídia no Railway
 
 Para a demonstração sem Firebase Storage, use `.env.spark.example` como referência
