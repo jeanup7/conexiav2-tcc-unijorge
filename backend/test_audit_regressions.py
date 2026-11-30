@@ -71,6 +71,22 @@ class AuditRegressionTests(unittest.TestCase):
                                     [(f'private{i:03}',f'p{i}@example.com','unused','Match','1990-01-01') for i in range(70)])
             self.repo.db.execute("INSERT INTO users(id,email,password,name,birth,verified,private) VALUES('z-public','public@example.com','unused','Match','1990-01-01',1,0)")
         self.assertEqual(['z-public'],[u['id'] for u in self.call('GET','/profiles',{'q':'Match'})['items']])
+    def test_search_normalizes_accents_case_and_surrounding_spaces(self):
+        self.repo.execute("UPDATE users SET name=? WHERE id='b'",('Patrícia Ávila',))
+        for query in ('patricia', 'PATRÍCIA', '  patricia avila  ', 'Patri\u0301cia'):
+            self.assertEqual(['b'],[u['id'] for u in self.call('GET','/profiles',{'q':query})['items']])
+    def test_search_treats_sql_wildcards_as_literal_text(self):
+        for query in ('%', '_', "' OR 1=1 --"):
+            self.assertEqual([],self.call('GET','/profiles',{'q':query})['items'])
+        self.repo.execute("UPDATE users SET name=? WHERE id='b'",('Arte_100%',))
+        self.assertEqual(['b'],[u['id'] for u in self.call('GET','/profiles',{'q':'_100%'})['items']])
+    def test_normalized_search_preserves_private_and_blocked_visibility(self):
+        self.repo.execute("UPDATE users SET name=?,private=1 WHERE id='b'",('Patrícia',))
+        self.assertEqual([],self.call('GET','/profiles',{'q':'patricia'})['items'])
+        self.connect()
+        self.assertEqual(['b'],[u['id'] for u in self.call('GET','/profiles',{'q':'patricia'})['items']])
+        self.call('POST','/blocks',{'target':'b'})
+        self.assertEqual([],self.call('GET','/profiles',{'q':'patricia'})['items'])
     def test_story_cannot_be_registered_as_feed_exposure(self):
         story=self.call('POST','/stories',{'text':'Story'})['id']
         self.rejected(400,lambda:self.call('POST',f'/posts/{story}/view',{'visibleMs':2000},'kid'))

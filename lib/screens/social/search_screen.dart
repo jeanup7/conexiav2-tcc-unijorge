@@ -24,9 +24,16 @@ class _SearchScreenState extends State<SearchScreen> {
     if (!pending.add(target)) return;
     setState(() {});
     try {
-      await AppScope.of(context).api
+      final result = await AppScope.of(context).api
           .request('POST', '/contacts', {'target': target});
-      if (mounted) showFeedback(context, 'Pedido de contato registrado.');
+      if (!mounted) return;
+      AppScope.of(context).social.invalidate();
+      showFeedback(
+        context,
+        result['status'] == 'approved'
+            ? 'Vocês já têm uma conexão aprovada.'
+            : 'Pedido de contato pendente. Acompanhe em Pedidos de contato.',
+      );
     } catch (e) {
       if (mounted) showFeedback(context, e);
     } finally {

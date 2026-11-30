@@ -436,10 +436,11 @@ class Service:
         if path=='/profiles' and method=='GET':
             q=data.get('q','')
             if not isinstance(q,str) or len(q)>60: raise ApiError(400,'Pesquisa inválida')
+            q=q.strip()
             # No directory of minors/unknown private profiles. Exact approved contacts only.
             items=[];after=''
             while len(items)<50:
-                users=r.rows('SELECT * FROM users WHERE name LIKE ? AND id>? AND id!=? AND verified=1 ORDER BY id LIMIT 100',('%'+q+'%',after,uid))
+                users=r.rows('SELECT * FROM users WHERE instr(search_text(name),search_text(?))>0 AND id>? AND id!=? AND verified=1 ORDER BY id LIMIT 100',(q,after,uid))
                 if not users:break
                 for candidate in users:
                     if self.visible(u,candidate):items.append(self.public(candidate))

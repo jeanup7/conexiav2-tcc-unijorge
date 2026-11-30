@@ -1,4 +1,5 @@
 import sqlite3
+import unicodedata
 from contextlib import contextmanager
 from threading import RLock
 
@@ -8,6 +9,9 @@ class Repository:
         self.lock = RLock()
         self._depth = 0
         self.db = sqlite3.connect(path, check_same_thread=False, timeout=5)
+        self.db.create_function('search_text', 1, lambda value: ''.join(
+            c for c in unicodedata.normalize('NFKD', (value or '').casefold())
+            if not unicodedata.combining(c)), deterministic=True)
         self.db.row_factory = sqlite3.Row
         if self.db.execute('PRAGMA user_version').fetchone()[0]>1:
             self.db.close()

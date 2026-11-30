@@ -55,6 +55,27 @@ class DemoE2ETests(unittest.TestCase):
         activity=self.call('GET','/school/children/'+BATCH+'-child/activity',role='tutor')
         self.assertEqual(activity['total'],24)
         self.assertEqual(activity['simulatedCount'],24)
+    def test_demo_connects_to_non_demo_identity_without_privacy_bypass(self):
+        original=self.s.firebase.verify
+        self.s.firebase.verify=lambda bearer: dict(uid='real-test',email='real-test@example.com',email_verified=True) if bearer=='real-test' else original(bearer)
+        def real(method,path,data=None):
+            return self.s.dispatch(method,path,data or {},'real-test',ip='real-test')
+        person=real('POST','/auth/firebase',{'name':'Patrícia','birth':'1990-01-01'})['user']
+        self.assertFalse(person['isDemo'])
+        self.assertEqual([],self.call('GET','/profiles',{'q':'patricia'},role='admin')['items'])
+        real('PATCH','/me',{'name':'Patrícia','private':False,'messages':True})
+        self.assertEqual([person['id']],[p['id'] for p in self.call('GET','/profiles',{'q':'patricia'},role='admin')['items']])
+        self.call('POST','/contacts',{'target':person['id']},role='admin')
+        self.assertEqual('approved',real('POST','/contacts/approve',{'target':BATCH+'-admin'})['status'])
+        self.call('PATCH','/me',{'name':'Rafael Almeida Demo','messages':True},role='admin')
+        self.call('POST','/messages/'+person['id'],{'text':'Olá, conexão de teste.'},role='admin')
+        self.assertEqual('Olá, conexão de teste.',real('GET','/messages/'+BATCH+'-admin')['items'][0]['text'])
+        post=real('POST','/posts',{'text':'Publicação para validar a integração.'})['id']
+        self.call('POST','/posts/'+post+'/like',role='admin')
+        self.call('POST','/posts/'+post+'/comments',{'text':'Integração funcionando.'},role='admin')
+        real('POST','/blocks',{'target':BATCH+'-admin'})
+        self.assertEqual([],self.call('GET','/profiles',{'q':'patricia'},role='admin')['items'])
+        with self.assertRaises(ApiError):self.call('POST','/messages/'+person['id'],{'text':'Bloqueado.'},role='admin')
     def test_admin_review_photo_decision_and_moderation(self):
         self.assertEqual(len(self.call('GET','/admin/reports',role='admin')['items']),2)
         rid=self.manifest['cases']['pending']
