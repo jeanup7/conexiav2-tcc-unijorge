@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../core/api_client.dart';
 import '../denuncia_screen.dart';
 import 'composer_screen.dart';
 import '../../widgets/social/post_gallery.dart';
@@ -47,8 +48,22 @@ class _FeedScreenState extends State<FeedScreen> {
   bool initializedPreview = false;
   SocialRepository? repository;
   String? storyError;
-  void refreshSocial() {
-    if (mounted && !widget.preview) load();
+  bool remoteLoading = false, remoteQueued = false;
+  Future<void> refreshSocial() async {
+    if (!mounted || widget.preview) return;
+    if (remoteLoading) {
+      remoteQueued = true;
+      return;
+    }
+    remoteLoading = true;
+    try {
+      do {
+        remoteQueued = false;
+        await load(background: true);
+      } while (mounted && remoteQueued);
+    } finally {
+      remoteLoading = false;
+    }
   }
 
   void syncPost() {
@@ -115,7 +130,7 @@ class _FeedScreenState extends State<FeedScreen> {
     }
   }
 
-  Future<void> load({bool append = false}) async {
+  Future<void> load({bool append = false, bool background = false}) async {
     if (append && (more || busy || cursor == null)) return;
     final generation = ++requestGeneration;
     if (widget.preview) {
@@ -154,7 +169,7 @@ class _FeedScreenState extends State<FeedScreen> {
     setState(() {
       if (append) {
         more = true;
-      } else {
+      } else if (!background) {
         busy = true;
       }
       error = null;
@@ -162,13 +177,35 @@ class _FeedScreenState extends State<FeedScreen> {
     try {
       final state = AppScope.of(context);
       final version = state.api.sessionVersion;
-      final result = await state.social.feed(
+      var result = await state.social.feed(
         cursor: append ? cursor : null,
         authorId:
             widget.authorId ?? (widget.ownOnly ? state.account!.id : null),
       );
       if (!mounted || generation != requestGeneration) return;
       state.api.checkSession(version);
+      // Revalidate the already loaded window instead of discarding older pages.
+      if (background) {
+        final target = posts.length;
+        final updated = [...result.items];
+        var next = result.cursor;
+        final seen = <String>{};
+        while (updated.length < target && next != null && seen.add(next)) {
+          final page = await state.social.feed(
+            cursor: next,
+            authorId:
+                widget.authorId ?? (widget.ownOnly ? state.account!.id : null),
+          );
+          if (!mounted || generation != requestGeneration) return;
+          state.api.checkSession(version);
+          updated.addAll(page.items);
+          next = page.cursor;
+        }
+        result = (
+          items: {for (final post in updated) post.id: post}.values.toList(),
+          cursor: next,
+        );
+      }
       List<Publication>? loadedStories;
       if (!append && !widget.ownOnly && widget.authorId == null) {
         try {
@@ -196,8 +233,16 @@ class _FeedScreenState extends State<FeedScreen> {
       if (mounted && generation == requestGeneration) {
         if (append) {
           showFeedback(context, e);
-        } else {
-          setState(() => error = e.toString());
+        } else if (!background ||
+            (e is ApiException && (e.status == 403 || e.status == 404))) {
+          setState(() {
+            error = e.toString();
+            if (e is ApiException && (e.status == 403 || e.status == 404)) {
+              posts = [];
+              stories = [];
+              cursor = null;
+            }
+          });
         }
       }
     } finally {
