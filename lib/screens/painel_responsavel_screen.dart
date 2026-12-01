@@ -18,7 +18,13 @@ class PainelResponsavelScreen extends StatefulWidget {
   State<PainelResponsavelScreen> createState() => _FamilyState();
 }
 
-class _FamilyState extends State<PainelResponsavelScreen> {
+class _FamilyState extends State<PainelResponsavelScreen>
+    with RemoteRefresh<PainelResponsavelScreen> {
+  @override
+  void refreshRemote() {
+    if (mounted) refresh();
+  }
+
   int revision = 0;
   Future<Map<String, dynamic>>? status;
   final pending = <String>{};

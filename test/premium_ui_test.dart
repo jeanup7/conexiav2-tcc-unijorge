@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:teste_app/core/api_client.dart';
 import 'package:teste_app/screens/login_screen.dart';
+import 'package:teste_app/screens/admin_screen.dart';
 import 'package:teste_app/screens/painel_responsavel_screen.dart';
 import 'package:teste_app/screens/social/feed_preview_screen.dart';
 import 'package:teste_app/screens/social/feed_screen.dart';
@@ -20,6 +21,7 @@ import 'package:teste_app/models/models.dart';
 import 'package:teste_app/widgets/social/profile_heading.dart';
 
 import 'audit_improvements_test.dart' show account, app, jsonResponse;
+import 'admin_screen_test.dart' as admin_fixture;
 
 const boundaryKey = ValueKey('visual-capture');
 Future<void> capture(WidgetTester tester, String name) async {
@@ -54,6 +56,50 @@ void viewport(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('pastel admin adapts to desktop and narrow screens', (
+    tester,
+  ) async {
+    viewport(tester);
+    final state = AppState(
+      api: ApiClient(
+        client: MockClient(
+          (request) async => jsonResponse(
+            request.url.path == '/admin/summary'
+                ? {
+                    'users': 23,
+                    'posts': 72,
+                    'familyLinks': 3,
+                    'pendingReports': 2,
+                    'messages': 276,
+                    'activeStories': 3,
+                  }
+                : {'items': []},
+          ),
+        ),
+      ),
+    )..account = admin_fixture.account(true);
+    addTearDown(state.dispose);
+    for (final width in [1280.0, 320.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: boundaryKey,
+          child: app(
+            state,
+            const MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(1.3)),
+              child: AdminScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Cuidado e moderação'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      if (width == 1280) await capture(tester, 'admin_desktop');
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final font = FontLoader('Lato');

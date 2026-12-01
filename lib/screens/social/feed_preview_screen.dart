@@ -190,7 +190,7 @@ class _FeedPreviewScreenState extends State<FeedPreviewScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.small(
+      floatingActionButton: FloatingActionButton(
         tooltip: 'Criar publicação',
         onPressed: () async {
           final post = await Navigator.push<Publication>(

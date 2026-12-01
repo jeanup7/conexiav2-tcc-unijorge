@@ -109,7 +109,13 @@ class SchoolFamilyScreen extends StatefulWidget {
   State<SchoolFamilyScreen> createState() => _SchoolFamilyState();
 }
 
-class _SchoolFamilyState extends State<SchoolFamilyScreen> {
+class _SchoolFamilyState extends State<SchoolFamilyScreen>
+    with RemoteRefresh<SchoolFamilyScreen> {
+  @override
+  void refreshRemote() {
+    if (mounted) reload();
+  }
+
   Future<SchoolData>? future;
   bool busy = false;
   SchoolRepository get school => SchoolRepository(AppScope.of(context).api);
@@ -410,7 +416,12 @@ class SchoolHubScreen extends StatefulWidget {
 }
 
 class _SchoolHubState extends State<SchoolHubScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RemoteRefresh<SchoolHubScreen> {
+  @override
+  void refreshRemote() {
+    if (mounted) reload();
+  }
+
   Future<SchoolData>? future;
   Timer? permissionTimer;
   bool busy = false;
@@ -600,7 +611,12 @@ class SchoolActivityScreen extends StatefulWidget {
 }
 
 class _SchoolActivityState extends State<SchoolActivityScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RemoteRefresh<SchoolActivityScreen> {
+  @override
+  void refreshRemote() {
+    if (mounted) reload();
+  }
+
   Future<SchoolData>? future;
   int days = 7;
   Timer? permissionTimer;

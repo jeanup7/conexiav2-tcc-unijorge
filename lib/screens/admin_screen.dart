@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/common.dart';
+import '../theme/design_tokens.dart';
 import '../widgets/design_system.dart';
 import 'enrollment_review_screen.dart';
 
@@ -10,7 +11,13 @@ class AdminScreen extends StatefulWidget {
   State<AdminScreen> createState() => _AdminScreenState();
 }
 
-class _AdminScreenState extends State<AdminScreen> {
+class _AdminScreenState extends State<AdminScreen>
+    with RemoteRefresh<AdminScreen> {
+  @override
+  void refreshRemote() {
+    if (mounted) reload();
+  }
+
   Future<Map<String, dynamic>>? future;
   bool saving = false;
   @override
@@ -64,7 +71,7 @@ class _AdminScreenState extends State<AdminScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Administração local'),
+      title: const Text('Cuidado e moderação'),
       actions: [
         IconButton(
           tooltip: 'Atualizar',
@@ -74,6 +81,7 @@ class _AdminScreenState extends State<AdminScreen> {
       ],
     ),
     body: ContentFrame(
+      width: 1040,
       child: AppScope.of(context).account?.isAdmin != true
           ? const EmptyState(message: 'Acesso restrito à administração.')
           : FutureBuilder<Map<String, dynamic>>(
@@ -134,36 +142,51 @@ class _AdminScreenState extends State<AdminScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: labels.entries
-                          .where((entry) => summary.containsKey(entry.key))
-                          .map(
-                            (entry) => SizedBox(
-                              width: 145,
-                              child: Card(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${summary[entry.key] ?? 0}',
-                                        style: const TextStyle(
-                                          fontSize: 26,
-                                          fontWeight: FontWeight.bold,
+                    LayoutBuilder(
+                      builder: (context, constraints) => Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: labels.entries
+                            .where((entry) => summary.containsKey(entry.key))
+                            .map(
+                              (entry) => SizedBox(
+                                width: constraints.maxWidth < 240
+                                    ? constraints.maxWidth
+                                    : (200 *
+                                              MediaQuery.textScalerOf(context)
+                                                  .scale(1))
+                                          .clamp(200.0, constraints.maxWidth),
+                                child: Card(
+                                  color: ConexiaAccent
+                                      .values[entry.key.length %
+                                          ConexiaAccent.values.length]
+                                      .surface(context),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '${summary[entry.key] ?? 0}',
+                                          style: TextStyle(
+                                            fontSize: 26,
+                                            fontWeight: FontWeight.bold,
+                                            color: ConexiaAccent
+                                                .values[entry.key.length %
+                                                    ConexiaAccent.values.length]
+                                                .ink(context),
+                                          ),
                                         ),
-                                      ),
-                                      Text(entry.value),
-                                    ],
+                                        Text(entry.value),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          )
-                          .toList(),
+                            )
+                            .toList(),
+                      ),
                     ),
                     const SizedBox(height: 20),
                     FilledButton.icon(
@@ -276,7 +299,13 @@ class AdminUsersScreen extends StatefulWidget {
   State<AdminUsersScreen> createState() => _AdminUsersState();
 }
 
-class _AdminUsersState extends State<AdminUsersScreen> {
+class _AdminUsersState extends State<AdminUsersScreen>
+    with RemoteRefresh<AdminUsersScreen> {
+  @override
+  void refreshRemote() {
+    if (mounted) load();
+  }
+
   String status = 'all';
   String? cursor, error;
   bool loading = false, initialized = false;

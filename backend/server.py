@@ -146,7 +146,12 @@ if __name__=='__main__':
     worker=Thread(target=retry_deletions,daemon=True)
     worker.start()
     print(f'Conexia local API on http://127.0.0.1:{server.server_port}; Firebase Admin {"enabled" if firebase else "disabled (explicit legacy API mode)"}.',flush=True)
-    try: server.serve_forever()
+    try:
+        # Same HTTP/WebSocket transport locally and in the deployed runtime.
+        from production import Application
+        from realtime import serve
+        server.server_close()
+        serve(Application(server.service,server.origins),'127.0.0.1',int(os.environ.get('PORT','8080')))
     except KeyboardInterrupt: pass
     finally:
         stop.set(); worker.join(timeout=20)

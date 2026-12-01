@@ -49,12 +49,12 @@ class _AvatarState extends State<ProfileAvatar> {
         child: ColoredBox(
           color: Theme.of(context).colorScheme.primaryContainer,
           child: image == null
-              ? Icon(Icons.person_outline, size: widget.radius)
+              ? Icon(Icons.face_rounded, size: widget.radius)
               : Image(
                   image: image,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) =>
-                      Icon(Icons.person_outline, size: widget.radius),
+                      Icon(Icons.face_rounded, size: widget.radius),
                 ),
         ),
       ),

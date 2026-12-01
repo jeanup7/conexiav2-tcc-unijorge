@@ -237,7 +237,7 @@ class _InicioScreenState extends State<InicioScreen>
               ),
       ),
       floatingActionButton: user.active
-          ? FloatingActionButton.small(
+          ? FloatingActionButton(
               tooltip: 'Criar publicação',
               onPressed: () => Navigator.push(
                 context,

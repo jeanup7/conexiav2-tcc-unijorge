@@ -9,13 +9,26 @@ ThemeData conexiaTheme({Brightness brightness = Brightness.light}) {
   final scheme = ColorScheme.fromSeed(
     seedColor: ConexiaColors.brand,
     brightness: brightness,
-    primary: dark ? const Color(0xFFA6D9C3) : ConexiaColors.brand,
-    onPrimary: dark ? const Color(0xFF12382B) : Colors.white,
-    surface: dark ? const Color(0xFF111916) : ConexiaColors.canvas,
-    onSurface: dark ? const Color(0xFFE5EFE9) : ConexiaColors.ink,
-    surfaceContainer: dark ? const Color(0xFF1B2620) : Colors.white,
-    primaryContainer: dark ? const Color(0xFF293D32) : ConexiaColors.lavender,
-    onPrimaryContainer: dark ? const Color(0xFFD5E9DB) : ConexiaColors.ink,
+    primary: dark ? const Color(0xFFF4ADC8) : ConexiaColors.brand,
+    onPrimary: dark ? const Color(0xFF4B1932) : Colors.white,
+    surface: dark ? const Color(0xFF211B24) : ConexiaColors.canvas,
+    onSurface: dark ? const Color(0xFFFBEAF1) : ConexiaColors.ink,
+    onSurfaceVariant: dark ? const Color(0xFFD8BEC9) : ConexiaColors.muted,
+    surfaceContainer: dark ? const Color(0xFF2E2532) : const Color(0xFFFFFDFB),
+    primaryContainer: dark ? const Color(0xFF543144) : ConexiaColors.rose,
+    onPrimaryContainer: dark ? const Color(0xFFFFC3D9) : ConexiaColors.ink,
+    secondary: dark ? const Color(0xFFB8DDF9) : const Color(0xFF285575),
+    onSecondary: dark ? const Color(0xFF16364D) : Colors.white,
+    secondaryContainer: dark ? const Color(0xFF253D50) : ConexiaColors.sky,
+    onSecondaryContainer: dark
+        ? const Color(0xFFB8DDF9)
+        : const Color(0xFF285575),
+    tertiary: dark ? const Color(0xFFAFE1CC) : ConexiaColors.green,
+    tertiaryContainer: dark ? const Color(0xFF254238) : ConexiaColors.mint,
+    onTertiaryContainer: dark ? const Color(0xFFAFE1CC) : ConexiaColors.green,
+    error: dark ? const Color(0xFFFFB2C0) : ConexiaColors.danger,
+    outline: dark ? const Color(0xFFAA8A9E) : const Color(0xFF947284),
+    outlineVariant: dark ? const Color(0xFF604857) : ConexiaColors.line,
   );
   final base = ThemeData(
     useMaterial3: true,
@@ -23,6 +36,8 @@ ThemeData conexiaTheme({Brightness brightness = Brightness.light}) {
     brightness: brightness,
   );
   return base.copyWith(
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    visualDensity: VisualDensity.standard,
     scaffoldBackgroundColor: scheme.surface,
     splashFactory: InkSparkle.splashFactory,
     bottomSheetTheme: BottomSheetThemeData(
@@ -38,7 +53,45 @@ ThemeData conexiaTheme({Brightness brightness = Brightness.light}) {
       thickness: 1,
       space: 1,
     ),
-    iconTheme: IconThemeData(color: scheme.onSurface, size: 22),
+    iconTheme: IconThemeData(color: scheme.primary, size: 24),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        foregroundColor: scheme.primary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+    ),
+    tooltipTheme: TooltipThemeData(
+      textStyle: TextStyle(color: scheme.surface, fontSize: 14),
+      decoration: BoxDecoration(
+        color: scheme.onSurface,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: scheme.secondaryContainer,
+      selectedColor: scheme.primaryContainer,
+      labelStyle: TextStyle(
+        color: scheme.onSecondaryContainer,
+        fontWeight: FontWeight.w700,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: scheme.surfaceContainer,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        ),
+      ),
+    ),
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
         ...PageTransitionsTheme().builders,
@@ -81,22 +134,22 @@ ThemeData conexiaTheme({Brightness brightness = Brightness.light}) {
       filled: true,
       fillColor: scheme.surfaceContainer,
       contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         borderSide: BorderSide(color: scheme.primary, width: 1.6),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         borderSide: BorderSide(color: scheme.error),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         borderSide: BorderSide(color: scheme.error, width: 1.6),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(20),
+        borderSide: BorderSide(color: scheme.outline),
       ),
     ),
     cardTheme: CardThemeData(
@@ -115,32 +168,32 @@ ThemeData conexiaTheme({Brightness brightness = Brightness.light}) {
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
         textStyle: GoogleFonts.lato(
-          fontSize: 15,
+          fontSize: 16,
           fontWeight: FontWeight.w700,
           letterSpacing: .15,
         ),
         padding: EdgeInsets.symmetric(horizontal: 22, vertical: 14),
         elevation: 0,
         animationDuration: Duration(milliseconds: 160),
-        minimumSize: Size(48, 52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        minimumSize: Size(48, 56),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: Size(48, 50),
+        minimumSize: Size(48, 54),
         foregroundColor: scheme.onSurface,
         side: BorderSide(color: scheme.outlineVariant),
         padding: EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        textStyle: GoogleFonts.lato(fontSize: 14, fontWeight: FontWeight.w700),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: GoogleFonts.lato(fontSize: 15, fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        minimumSize: Size(48, 44),
+        minimumSize: Size(48, 48),
         foregroundColor: scheme.primary,
-        textStyle: GoogleFonts.lato(fontSize: 13, fontWeight: FontWeight.w700),
+        textStyle: GoogleFonts.lato(fontSize: 14, fontWeight: FontWeight.w700),
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -157,7 +210,7 @@ ThemeData conexiaTheme({Brightness brightness = Brightness.light}) {
       elevation: 0,
       surfaceTintColor: Colors.transparent,
       backgroundColor: scheme.surfaceContainer,
-      indicatorColor: scheme.primary.withValues(alpha: .10),
+      indicatorColor: scheme.primaryContainer,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => GoogleFonts.lato(
           fontSize: 12,
@@ -187,7 +240,7 @@ ThemeData conexiaTheme({Brightness brightness = Brightness.light}) {
         height: 1.45,
       ),
       elevation: 6,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
     textTheme: GoogleFonts.latoTextTheme(base.textTheme).copyWith(
       bodyLarge: GoogleFonts.lato(
@@ -196,12 +249,12 @@ ThemeData conexiaTheme({Brightness brightness = Brightness.light}) {
         color: scheme.onSurface,
       ),
       bodyMedium: GoogleFonts.lato(
-        fontSize: 14,
+        fontSize: 16,
         height: 1.5,
         color: scheme.onSurface,
       ),
       bodySmall: GoogleFonts.lato(
-        fontSize: 12,
+        fontSize: 13,
         height: 1.5,
         color: scheme.onSurfaceVariant,
       ),

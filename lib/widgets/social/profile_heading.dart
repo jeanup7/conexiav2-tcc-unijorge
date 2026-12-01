@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'profile_avatar.dart';
+import '../discovery_badge.dart';
+import '../../theme/design_tokens.dart';
 
 class ProfileHeading extends StatelessWidget {
   const ProfileHeading({
@@ -40,14 +42,16 @@ class ProfileHeading extends StatelessWidget {
               children: [
                 Text(name, style: Theme.of(context).textTheme.titleLarge),
                 if (isDemo)
-                  const Chip(
-                    label: Text('Demo'),
-                    visualDensity: VisualDensity.compact,
+                  const DiscoveryBadge(
+                    label: 'Demo',
+                    accent: ConexiaAccent.lilac,
+                    icon: Icons.science_rounded,
                   ),
                 const SizedBox(height: 6),
-                Text(
-                  private ? 'Perfil privado' : 'Perfil público',
-                  style: Theme.of(context).textTheme.bodySmall,
+                DiscoveryBadge(
+                  label: private ? 'Perfil privado' : 'Perfil público',
+                  accent: ConexiaAccent.mint,
+                  icon: private ? Icons.shield_rounded : Icons.public_rounded,
                 ),
               ],
             ),

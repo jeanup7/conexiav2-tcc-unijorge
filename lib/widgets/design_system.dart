@@ -15,13 +15,20 @@ class BrandMark extends StatelessWidget {
         height: compact ? 28 : 36,
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [ConexiaColors.brand, Color(0xFF537E63)],
+            colors: [
+              Theme.of(context).colorScheme.primary,
+              Color.lerp(
+                Theme.of(context).colorScheme.primary,
+                Theme.of(context).colorScheme.secondary,
+                .15,
+              )!,
+            ],
           ),
           borderRadius: BorderRadius.circular(compact ? 9 : 12),
         ),
         child: Icon(
           Icons.shield_rounded,
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.onPrimary,
           size: compact ? 18 : 23,
         ),
       ),
@@ -34,7 +41,7 @@ class BrandMark extends StatelessWidget {
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
             fontSize: compact ? 24 : 30,
             fontWeight: FontWeight.w900,
-            letterSpacing: -1.2,
+            letterSpacing: -.6,
           ),
         ),
       ),
@@ -57,13 +64,13 @@ class SurfaceCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: margin,
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(28),
       boxShadow: ConexiaColors.shadow,
     ),
     child: Material(
       color: ConexiaPalette.of(context).surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
         side: BorderSide(color: ConexiaPalette.of(context).line),
       ),
       clipBehavior: Clip.antiAlias,

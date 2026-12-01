@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../models/models.dart';
 import '../../models/content_categories.dart';
 import '../../theme/design_tokens.dart';
+import '../discovery_badge.dart';
 import 'post_gallery.dart';
 import 'profile_avatar.dart';
 
@@ -52,10 +53,10 @@ class _SocialPostCardState extends State<SocialPostCard> {
             ? ConexiaPalette.of(context).tinted
             : ConexiaPalette.of(context).surface,
         borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(8),
+          topLeft: Radius.circular(28),
           topRight: Radius.circular(36),
-          bottomLeft: Radius.circular(28),
-          bottomRight: Radius.circular(8),
+          bottomLeft: Radius.circular(36),
+          bottomRight: Radius.circular(28),
         ),
         border: Border.all(color: ConexiaPalette.of(context).line),
       ),
@@ -78,7 +79,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
                       image: p.photos.firstOrNull?.asset != null
                           ? AssetImage(p.photos.first.asset!)
                           : null,
-                      radius: 20,
+                      radius: 24,
                       label: 'Foto de ${p.author}',
                     ),
                   ),
@@ -88,15 +89,9 @@ class _SocialPostCardState extends State<SocialPostCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        (contentCategories[p.category] ?? 'Ideias')
-                            .toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 10,
-                          letterSpacing: 2,
-                          color: ConexiaPalette.of(context).primary,
-                          fontWeight: FontWeight.w900,
-                        ),
+                      DiscoveryBadge(
+                        label: contentCategories[p.category] ?? 'Ideias',
+                        accent: ConexiaAccent.category(p.category),
                       ),
                       TextButton(
                         onPressed: widget.onProfile,
@@ -170,16 +165,22 @@ class _SocialPostCardState extends State<SocialPostCard> {
               children: [
                 _action(
                   p.liked ? 'Retirar impulso' : 'Dar impulso',
-                  Icons.bolt,
+                  p.liked ? Icons.bolt : Icons.bolt_outlined,
                   react,
                   label: '${p.likes}',
                   active: p.liked,
                 ),
-                _action('Comentar', Icons.segment, widget.onComment),
+                _action(
+                  'Comentar',
+                  Icons.forum_rounded,
+                  widget.onComment,
+                  accent: ConexiaAccent.sky,
+                ),
                 _action(
                   'Compartilhar referência',
                   Icons.north_east,
                   widget.onShare,
+                  accent: ConexiaAccent.mint,
                 ),
                 _action(
                   saved
@@ -188,6 +189,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
                   saved ? Icons.layers : Icons.layers_outlined,
                   () => setState(() => saved = !saved),
                   active: saved,
+                  accent: ConexiaAccent.lilac,
                 ),
               ],
             ),
@@ -205,13 +207,12 @@ class _SocialPostCardState extends State<SocialPostCard> {
             padding: EdgeInsets.fromLTRB(20, 0, 20, 18),
             child: Text(
               widget.preview
-                  ? 'PRÉVIA LOCAL · CONTEÚDO DE DEMONSTRAÇÃO'
+                  ? 'Prévia local · Conteúdo de demonstração'
                   : saved
-                  ? 'SALVO NESTA SESSÃO · VISIBILIDADE PROTEGIDA'
-                  : 'VISIBILIDADE PROTEGIDA',
+                  ? 'Salvo nesta sessão · Visibilidade protegida'
+                  : 'Visibilidade protegida',
               style: TextStyle(
-                fontSize: 10,
-                letterSpacing: 1,
+                fontSize: 12,
                 color: ConexiaPalette.of(context).muted,
               ),
             ),
@@ -227,28 +228,36 @@ class _SocialPostCardState extends State<SocialPostCard> {
     VoidCallback action, {
     String? label,
     bool active = false,
+    ConexiaAccent accent = ConexiaAccent.rose,
   }) => Tooltip(
     message: tooltip,
     child: Semantics(
       button: true,
       label: tooltip,
+      toggled:
+          icon == Icons.bolt ||
+              icon == Icons.bolt_outlined ||
+              icon == Icons.layers ||
+              icon == Icons.layers_outlined
+          ? active
+          : null,
       child: AnimatedContainer(
         duration: ConexiaMotion.duration(context),
         decoration: BoxDecoration(
-          color: active
-              ? ConexiaPalette.of(context).tinted
-              : ConexiaPalette.of(context).surface,
-          border: Border.all(color: ConexiaPalette.of(context).line),
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(14),
-            bottomRight: Radius.circular(14),
+          color: accent.surface(context),
+          border: Border.all(
+            color: active
+                ? accent.ink(context)
+                : ConexiaPalette.of(context).line,
+            width: active ? 1.6 : 1,
           ),
+          borderRadius: BorderRadius.circular(18),
         ),
         child: TextButton(
           onPressed: action,
           style: TextButton.styleFrom(
             minimumSize: Size(48, 48),
-            foregroundColor: ConexiaPalette.of(context).text,
+            foregroundColor: accent.ink(context),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

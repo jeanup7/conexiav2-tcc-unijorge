@@ -18,21 +18,44 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Conexia: um espaço para criar, aprender e compartilhar, com acompanhamento familiar e escolar.">
+  <meta name="theme-color" content="#FBE0E9">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="teste_app">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="Conexia">
+  <link rel="apple-touch-icon" href="icons/conexia-192.png">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="icon" type="image/svg+xml" href="conexia-mark.svg"/>
 
-  <title>teste_app</title>
+  <title>Conexia · Seu caderno de descobertas</title>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <style>
+    body { margin: 0; background: #fffaf7; }
+    #welcome { position: fixed; inset: 0; display: grid; place-content: center; text-align: center;
+      font: 600 18px/1.6 system-ui, sans-serif; color: #352634;
+      background: radial-gradient(ellipse at top left, #fbe0e9, transparent 65%), #fffaf7; }
+    #welcome .mark { display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto 16px;
+      border-radius: 26px; background: #fbe0e9; color: #963b65; font-size: 36px; }
+    #welcome h1 { margin: 0; font-size: 32px; }
+    #welcome p { margin: 10px 24px; color: #6d5968; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #211b24; }
+      #welcome { color: #fbeaf1; background: radial-gradient(ellipse at top left, #543144, transparent 65%), #211b24; }
+      #welcome .mark { background: #543144; color: #ffc3d9; }
+      #welcome p { color: #d8bec9; }
+    }
+  </style>
+  <div id="welcome" role="status" aria-live="polite">
+    <div class="mark" aria-hidden="true">✦</div>
+    <h1>conexia</h1><p>Preparando seu caderno de descobertas…</p>
+  </div>
+  <noscript>Ative o JavaScript no navegador para acessar o Conexia.</noscript>
+  <script>window.addEventListener('flutter-first-frame', () => document.getElementById('welcome')?.remove());</script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

@@ -41,7 +41,13 @@ class EnrollmentReviewScreen extends StatefulWidget {
   State<EnrollmentReviewScreen> createState() => _EnrollmentState();
 }
 
-class _EnrollmentState extends State<EnrollmentReviewScreen> {
+class _EnrollmentState extends State<EnrollmentReviewScreen>
+    with RemoteRefresh<EnrollmentReviewScreen> {
+  @override
+  void refreshRemote() {
+    if (mounted) reload();
+  }
+
   Future<Map<String, dynamic>>? future;
   bool busy = false;
   bool get parent => widget.childId != null;
@@ -464,7 +470,13 @@ class AdminEnrollmentScreen extends StatefulWidget {
   State<AdminEnrollmentScreen> createState() => _QueueState();
 }
 
-class _QueueState extends State<AdminEnrollmentScreen> {
+class _QueueState extends State<AdminEnrollmentScreen>
+    with RemoteRefresh<AdminEnrollmentScreen> {
+  @override
+  void refreshRemote() {
+    if (mounted) reload();
+  }
+
   Future<Map<String, dynamic>>? future;
   @override
   void didChangeDependencies() {
@@ -555,7 +567,12 @@ class AdminEnrollmentDetail extends StatefulWidget {
 }
 
 class _DetailState extends State<AdminEnrollmentDetail>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RemoteRefresh<AdminEnrollmentDetail> {
+  @override
+  void refreshRemote() {
+    if (mounted && !busy) reload();
+  }
+
   Future<Map<String, dynamic>>? future;
   Timer? timer;
   int revision = 0;

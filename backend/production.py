@@ -172,13 +172,8 @@ def main():
             stop.wait(30)
     worker=Thread(target=maintenance,daemon=True);worker.start()
     try:
-        from waitress import serve
-        proxy={}
-        if os.environ.get('TRUSTED_PROXY'):
-            proxy=dict(trusted_proxy=os.environ['TRUSTED_PROXY'],trusted_proxy_headers={'x-forwarded-for','x-forwarded-proto'})
-        serve(app,host=os.environ.get('HOST','0.0.0.0'),port=int(os.environ.get('PORT','8080')),
-              threads=4,max_request_body_size=7100000,max_request_header_size=16384,
-              channel_timeout=30,expose_tracebacks=False,clear_untrusted_proxy_headers=True,**proxy)
+        from realtime import serve
+        serve(app,host=os.environ.get('HOST','0.0.0.0'),port=int(os.environ.get('PORT','8080')))
     finally:
         stop.set();worker.join(timeout=35)
         if not worker.is_alive():

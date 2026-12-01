@@ -9,6 +9,29 @@ class AppScope extends InheritedNotifier<AppState> {
     : super(notifier: state);
   static AppState of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
+  static AppState? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier;
+}
+
+/// Refresh remote snapshots without replacing forms or losing route state.
+mixin RemoteRefresh<T extends StatefulWidget> on State<T> {
+  ValueNotifier<int>? _remoteRevision;
+  void refreshRemote();
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = AppScope.maybeOf(context)?.social.revision;
+    if (_remoteRevision == next) return;
+    _remoteRevision?.removeListener(refreshRemote);
+    _remoteRevision = next;
+    next?.addListener(refreshRemote);
+  }
+
+  @override
+  void dispose() {
+    _remoteRevision?.removeListener(refreshRemote);
+    super.dispose();
+  }
 }
 
 void showFeedback(BuildContext context, Object message) {
@@ -104,6 +127,31 @@ class AsyncItems extends StatefulWidget {
 
 class _AsyncItemsState extends State<AsyncItems> {
   late Future<List<Map<String, dynamic>>> future;
+  ValueNotifier<int>? revision;
+  void reloadRemote() {
+    if (!mounted) return;
+    setState(() {
+      future = Future.sync(widget.load);
+      future.ignore();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = AppScope.maybeOf(context)?.social.revision;
+    if (revision == next) return;
+    revision?.removeListener(reloadRemote);
+    revision = next;
+    revision?.addListener(reloadRemote);
+  }
+
+  @override
+  void dispose() {
+    revision?.removeListener(reloadRemote);
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();

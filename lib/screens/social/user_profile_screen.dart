@@ -25,7 +25,19 @@ class UserProfileScreen extends StatefulWidget {
   State<UserProfileScreen> createState() => _UserProfileScreenState();
 }
 
-class _UserProfileScreenState extends State<UserProfileScreen> {
+class _UserProfileScreenState extends State<UserProfileScreen>
+    with RemoteRefresh<UserProfileScreen> {
+  @override
+  void refreshRemote() {
+    if (mounted && widget.store == null) {
+      setState(() {
+        profile = AppScope.of(context).api
+            .request('GET', '/profiles/${Uri.encodeComponent(widget.userId)}');
+        profile!.ignore();
+      });
+    }
+  }
+
   Future<Map<String, dynamic>>? profile;
   int? count;
   bool hasMore = false;

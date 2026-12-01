@@ -1,4 +1,5 @@
 import '../widgets/design_system.dart';
+import '../widgets/discovery_badge.dart';
 import '../theme/design_tokens.dart';
 import 'social/feed_preview_screen.dart';
 
@@ -177,7 +178,27 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: Theme.of(context).textTheme.bodyMedium
                           ?.copyWith(color: ConexiaPalette.of(context).muted),
                     ),
-                    SizedBox(height: 28),
+                    SizedBox(height: 18),
+                    const Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        DiscoveryBadge(
+                          label: 'Criar',
+                          accent: ConexiaAccent.rose,
+                        ),
+                        DiscoveryBadge(
+                          label: 'Aprender',
+                          accent: ConexiaAccent.sky,
+                        ),
+                        DiscoveryBadge(
+                          label: 'Descobrir',
+                          accent: ConexiaAccent.sun,
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 24),
                     SurfaceCard(
                       padding: EdgeInsets.all(24),
                       child: Form(

@@ -31,13 +31,10 @@ class StoryAvatar extends StatelessWidget {
       child: SizedBox(
         width: 170,
         child: Material(
-          color: add ? ConexiaColors.ink : ConexiaColors.lavender,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(6),
-            topRight: Radius.circular(28),
-            bottomLeft: Radius.circular(28),
-            bottomRight: Radius.circular(6),
+          color: (add ? ConexiaAccent.rose : ConexiaAccent.lilac).surface(
+            context,
           ),
+          borderRadius: BorderRadius.circular(28),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
@@ -48,15 +45,16 @@ class StoryAvatar extends StatelessWidget {
                   PostPhotoView(photo: photo!)
                 else if (image != null)
                   Image(image: image!, fit: BoxFit.cover),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0x33132123), Color(0xED132123)],
+                if (photo != null || image != null)
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x33132123), Color(0xED132123)],
+                      ),
                     ),
                   ),
-                ),
                 Padding(
                   padding: const EdgeInsets.all(14),
                   child: Column(
@@ -64,22 +62,26 @@ class StoryAvatar extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        add ? '+ CRIAR' : 'RECORTE / 24H',
+                        add ? '+ Criar recorte' : 'Recorte · 24h',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFFD9F279),
-                          fontSize: 11,
+                        style: TextStyle(
+                          color: photo != null || image != null
+                              ? ConexiaColors.sun
+                              : (add ? ConexiaAccent.rose : ConexiaAccent.lilac)
+                                    .ink(context),
+                          fontSize: 13,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 1,
                         ),
                       ),
                       Text(
                         label,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: photo != null || image != null
+                              ? Colors.white
+                              : ConexiaPalette.of(context).text,
                           fontWeight: FontWeight.w700,
                         ),
                       ),

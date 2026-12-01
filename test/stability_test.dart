@@ -273,7 +273,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.person_outline), findsOneWidget);
+    expect(find.byIcon(Icons.face_rounded), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

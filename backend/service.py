@@ -155,13 +155,18 @@ class Service:
                     result=execute(self,actor,method,path,data,idempotency_key,lambda:self._dispatch(method,path,data,bearer,ip,actor))
                 else:
                     result=self._dispatch(method,path,data,bearer,ip)
+            if method in ('POST','PATCH','DELETE') and not path.endswith(('/read','/view')) and not path.startswith('/auth/'):
+                self.sync_revision = token()
             # Remote deletion follows the durable local commit and can be retried.
             if method=='DELETE' and path=='/me': self.process_identity_deletions()
         from media_storage import CloudRead
         from vision import CaptureJob
         if isinstance(result,CaptureJob):return result.resolve(bearer)
         from enrollment_review import SubmitCapture,ReviewPhoto
-        if isinstance(result,(SubmitCapture,ReviewPhoto)):return result.resolve(bearer)
+        if isinstance(result,(SubmitCapture,ReviewPhoto)):
+            response=result.resolve(bearer)
+            if isinstance(result,SubmitCapture):self.sync_revision=token()
+            return response
         if isinstance(result,CloudRead):
             # Download outside the global API lock; then re-check permissions
             # so a block, pause or deletion during the transfer takes effect.
@@ -557,12 +562,15 @@ class Service:
                 if not isinstance(desired,bool):raise ApiError(400,'Curtida inválida')
                 if desired:r.execute('INSERT OR IGNORE INTO likes VALUES(?,?)',(uid,pid))
                 else:r.execute('DELETE FROM likes WHERE user=? AND post=?',(uid,pid))
+                if desired and not previous and p['user']!=uid:self.notification(p['user'],'Sua publicação recebeu uma reação.')
                 return {'ok':True,'liked':desired,'likes':r.one('SELECT count(*) n FROM likes WHERE post=?',(pid,))['n']}
             if len(parts)==3 and parts[2]=='comments':
                 if method=='GET': return {'items':r.rows('SELECT c.id,c.text,u.name FROM comments c JOIN users u ON u.id=c.user WHERE c.post=? AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.user=? AND b.target=c.user) OR (b.target=? AND b.user=c.user)) ORDER BY c.created',(pid,uid,uid))}
                 if method=='POST':
                     self.limit(('comments',uid),30,60)
-                    cid=token(); r.execute('INSERT INTO comments VALUES(?,?,?,?,?)',(cid,uid,pid,text(data,'text',1,500),time.time())); return {'id':cid}
+                    cid=token(); r.execute('INSERT INTO comments VALUES(?,?,?,?,?)',(cid,uid,pid,text(data,'text',1,500),time.time()))
+                    if p['user']!=uid:self.notification(p['user'],'Sua publicação recebeu um comentário.')
+                    return {'id':cid}
         if path=='/conversations' and method=='GET':
             rows=r.rows('SELECT DISTINCT CASE WHEN sender=? THEN recipient ELSE sender END AS id FROM messages WHERE sender=? OR recipient=?',(uid,uid,uid))
             items=[]

@@ -8,6 +8,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'core/firebase_configuration.dart';
+import 'core/realtime_sync.dart';
 import 'repositories/firebase_auth_gateway.dart';
 
 import 'package:flutter/material.dart';
@@ -96,7 +97,11 @@ class _ConexaoSeguraAppState extends State<ConexaoSeguraApp>
     with WidgetsBindingObserver {
   late final AppState state;
   GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+  final messengerKey = GlobalKey<ScaffoldMessengerState>();
+  Set<String>? knownNotifications;
   Timer? permissionTimer;
+  RealtimeSync? sync;
+  String? syncedUser;
   String? previousUser;
   bool previousActive = false;
   void sessionChanged() {
@@ -106,6 +111,52 @@ class _ConexaoSeguraAppState extends State<ConexaoSeguraApp>
         (previousUser != user?.id || (previousActive && user?.active != true));
     previousUser = user?.id;
     previousActive = user?.active == true;
+    if (widget.state == null && syncedUser != user?.id) {
+      sync?.stop();
+      syncedUser = user?.id;
+      knownNotifications = null;
+      if (user != null) {
+        sync = RealtimeSync(
+          baseUrl: state.api.baseUrl,
+          token: () async {
+            if (state.usesFirebase) {
+              return state.auth!.token(force: true);
+            }
+            return state.api.accessToken;
+          },
+          onChange: () async {
+            final version = state.api.sessionVersion;
+            await state.reloadAccount();
+            state.api.checkSession(version);
+            state.social.invalidate();
+            if (state.account?.active == true) {
+              try {
+                final rows = await state.social.list('/notifications');
+                state.api.checkSession(version);
+                final ids = rows.map((row) => row['id'] as String).toSet();
+                final previous = knownNotifications;
+                knownNotifications = ids;
+                if (previous != null && ids.difference(previous).isNotEmpty) {
+                  messengerKey.currentState?.showSnackBar(
+                    const SnackBar(
+                      content: Text('Você tem novas notificações no Conexia.'),
+                    ),
+                  );
+                }
+              } catch (_) {
+                /* Notifications recover on the next refresh. */
+              }
+            }
+          },
+        );
+        if (WidgetsBinding.instance.lifecycleState !=
+                AppLifecycleState.paused &&
+            WidgetsBinding.instance.lifecycleState !=
+                AppLifecycleState.detached) {
+          sync!.start();
+        }
+      }
+    }
     if (discardRoutes && mounted) {
       setState(() => navigatorKey = GlobalKey<NavigatorState>());
     }
@@ -126,7 +177,14 @@ class _ConexaoSeguraAppState extends State<ConexaoSeguraApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState value) {
-    if (value == AppLifecycleState.resumed) unawaited(checkPermissions());
+    if (value == AppLifecycleState.resumed) {
+      sync?.start();
+      state.social.invalidate();
+      unawaited(checkPermissions());
+    } else if (value == AppLifecycleState.paused ||
+        value == AppLifecycleState.detached) {
+      sync?.stop();
+    }
   }
 
   @override
@@ -153,6 +211,7 @@ class _ConexaoSeguraAppState extends State<ConexaoSeguraApp>
   @override
   void dispose() {
     permissionTimer?.cancel();
+    sync?.stop();
     WidgetsBinding.instance.removeObserver(this);
     state.removeListener(sessionChanged);
     if (widget.state == null) state.dispose();
@@ -166,6 +225,7 @@ class _ConexaoSeguraAppState extends State<ConexaoSeguraApp>
       valueListenable: Appearance.instance,
       builder: (_, dark, _) => MaterialApp(
         navigatorKey: navigatorKey,
+        scaffoldMessengerKey: messengerKey,
         title: 'Conexia Segura',
         darkTheme: conexiaTheme(brightness: Brightness.dark),
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,

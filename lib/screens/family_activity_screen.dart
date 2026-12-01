@@ -12,7 +12,13 @@ class FamilyActivityScreen extends StatefulWidget {
   State<FamilyActivityScreen> createState() => _FamilyActivityState();
 }
 
-class _FamilyActivityState extends State<FamilyActivityScreen> {
+class _FamilyActivityState extends State<FamilyActivityScreen>
+    with RemoteRefresh<FamilyActivityScreen> {
+  @override
+  void refreshRemote() {
+    if (mounted) reload();
+  }
+
   int days = 7, section = 0;
   Future<Map<String, dynamic>>? future;
   bool get parent => widget.childId != null;

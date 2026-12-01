@@ -10,6 +10,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   http: ^1.6.0
+  web_socket_channel: ^3.0.3
   crypto: ^3.0.7
   flutter_secure_storage: ^10.0.0
   image_picker: ^1.2.0

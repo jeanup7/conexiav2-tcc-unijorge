@@ -681,7 +681,7 @@ class _StoryViewerState extends State<StoryViewer> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF101713),
+    backgroundColor: const Color(0xFF211B24),
     body: SafeArea(
       child: Column(
         children: [
@@ -787,9 +787,9 @@ class _StoryViewerState extends State<StoryViewer> {
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
                                 colors: [
-                                  Color(0x00101713),
-                                  Color(0xE6101713),
-                                  Color(0xFF101713),
+                                  Color(0x00211B24),
+                                  Color(0xE6211B24),
+                                  Color(0xFF211B24),
                                 ],
                                 stops: [0, .25, 1],
                               ),

@@ -1,8 +1,10 @@
 import '../../widgets/social/profile_avatar.dart';
+import '../../theme/design_tokens.dart';
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../widgets/common.dart';
 import '../../core/api_client.dart';
@@ -228,12 +230,23 @@ class _ChatScreenState extends State<ChatScreen> {
   List<Map<String, dynamic>> messages = [];
   String? historyCursor;
   Timer? timer;
+  ValueNotifier<int>? remoteRevision;
+  void remoteChanged() {
+    if (mounted) unawaited(load());
+  }
+
   String? error;
   bool sending = false, loading = false, initialized = false;
   bool firstLoaded = false, loadingOlder = false, reloadQueued = false;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final next = AppScope.of(context).social.revision;
+    if (remoteRevision != next) {
+      remoteRevision?.removeListener(remoteChanged);
+      remoteRevision = next;
+      next.addListener(remoteChanged);
+    }
     if (!initialized) {
       initialized = true;
       load();
@@ -251,6 +264,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     timer?.cancel();
+    remoteRevision?.removeListener(remoteChanged);
     text.dispose();
     scroll.dispose();
     super.dispose();
@@ -365,6 +379,7 @@ class _ChatScreenState extends State<ChatScreen> {
           .request('POST', '/messages/${widget.id}', {'text': submitted});
       if (!mounted) return;
       if (text.text == submitted) text.clear();
+      HapticFeedback.lightImpact();
       await load();
     } catch (e) {
       if (mounted) showFeedback(context, e);
@@ -464,13 +479,21 @@ class _ChatScreenState extends State<ChatScreen> {
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 320),
                             child: Card(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.only(
+                                  topLeft: const Radius.circular(24),
+                                  topRight: const Radius.circular(24),
+                                  bottomLeft: Radius.circular(mine ? 24 : 8),
+                                  bottomRight: Radius.circular(mine ? 8 : 24),
+                                ),
+                              ),
                               color: mine
                                   ? Theme.of(context)
                                         .colorScheme
                                         .primaryContainer
                                   : Theme.of(context)
                                         .colorScheme
-                                        .surfaceContainer,
+                                        .secondaryContainer,
                               child: Padding(
                                 padding: const EdgeInsets.all(14),
                                 child: Column(
@@ -517,10 +540,33 @@ class _ChatScreenState extends State<ChatScreen> {
                       decoration: const InputDecoration(labelText: 'Mensagem'),
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Enviar mensagem',
-                    onPressed: sending ? null : send,
-                    icon: const Icon(Icons.send),
+                  const SizedBox(width: 8),
+                  AnimatedScale(
+                    scale: sending ? .94 : 1,
+                    duration: ConexiaMotion.duration(context, 160),
+                    child: IconButton.filled(
+                      tooltip: 'Enviar mensagem',
+                      onPressed: sending ? null : send,
+                      icon: AnimatedSwitcher(
+                        duration: ConexiaMotion.duration(context, 160),
+                        child: sending
+                            ? SizedBox(
+                                key: const ValueKey('sending'),
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onPrimary,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.send_rounded,
+                                key: ValueKey('send'),
+                              ),
+                      ),
+                    ),
                   ),
                 ],
               ),
