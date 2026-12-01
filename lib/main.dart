@@ -129,24 +129,14 @@ class _ConexaoSeguraAppState extends State<ConexaoSeguraApp>
             await state.reloadAccount();
             state.api.checkSession(version);
             state.social.invalidate();
-            if (state.account?.active == true) {
-              try {
-                final rows = await state.social.list('/notifications');
-                state.api.checkSession(version);
-                final ids = rows.map((row) => row['id'] as String).toSet();
-                final previous = knownNotifications;
-                knownNotifications = ids;
-                if (previous != null && ids.difference(previous).isNotEmpty) {
-                  messengerKey.currentState?.showSnackBar(
-                    const SnackBar(
-                      content: Text('Você tem novas notificações no Conexia.'),
-                    ),
-                  );
-                }
-              } catch (_) {
-                /* Notifications recover on the next refresh. */
-              }
+            await refreshNotifications(version);
+          },
+          onPosts: (ids) async {
+            final version = state.api.sessionVersion;
+            for (final id in ids) {
+              await state.social.refreshPost(id);
             }
+            await refreshNotifications(version);
           },
         );
         if (WidgetsBinding.instance.lifecycleState !=
@@ -160,6 +150,28 @@ class _ConexaoSeguraAppState extends State<ConexaoSeguraApp>
     if (discardRoutes && mounted) {
       setState(() => navigatorKey = GlobalKey<NavigatorState>());
     }
+  }
+
+  Future<void> refreshNotifications(int version) async {
+    if (state.account?.active == true) {
+      try {
+        final rows = await state.social.list('/notifications');
+        state.api.checkSession(version);
+        final ids = rows.map((row) => row['id'] as String).toSet();
+        final previous = knownNotifications;
+        knownNotifications = ids;
+        if (previous != null && ids.difference(previous).isNotEmpty) {
+          messengerKey.currentState?.showSnackBar(
+            const SnackBar(
+              content: Text('Você tem novas notificações no Conexia.'),
+            ),
+          );
+        }
+      } catch (_) {
+        /* Notifications recover on the next refresh. */
+      }
+    }
+    if (version == state.api.sessionVersion) state.social.notifications.value++;
   }
 
   Future<void> checkPermissions() async {

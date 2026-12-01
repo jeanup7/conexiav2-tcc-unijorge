@@ -73,7 +73,11 @@ class _FeedScreenState extends State<FeedScreen> {
       () => posts = posts
           .map(
             (p) => p.id == changed.id
-                ? p.copyWith(likes: changed.likes, liked: changed.liked)
+                ? p.copyWith(
+                    likes: changed.likes,
+                    liked: changed.liked,
+                    comments: changed.comments,
+                  )
                 : p,
           )
           .toList(),
@@ -386,28 +390,8 @@ class _FeedScreenState extends State<FeedScreen> {
       }
       final api = AppScope.of(context).api;
       if (value == 'like') {
-        final result = await api.request('POST', '/posts/${post.id}/like', {
-          'liked':
-              !(posts.where((p) => p.id == post.id).firstOrNull ?? post).liked,
-        });
-        if (mounted) {
-          repository?.postChange.value = post.copyWith(
-            likes: result['likes'] as int,
-            liked: result['liked'] as bool,
-          );
-          setState(
-            () => posts = posts
-                .map(
-                  (p) => p.id == post.id
-                      ? p.copyWith(
-                          likes: result['likes'] as int,
-                          liked: result['liked'] as bool,
-                        )
-                      : p,
-                )
-                .toList(),
-          );
-        }
+        final current = posts.where((p) => p.id == post.id).firstOrNull ?? post;
+        await AppScope.of(context).social.react(current);
         return;
       }
       if (value == 'delete') await api.request('DELETE', '/posts/${post.id}');
@@ -938,7 +922,34 @@ class CommentsScreen extends StatefulWidget {
 
 class _CommentsScreenState extends State<CommentsScreen> {
   final text = TextEditingController();
-  int revision = 0;
+  final updates = ValueNotifier<int>(0);
+  int get revision => updates.value;
+  set revision(int value) => updates.value = value;
+  SocialRepository? social;
+  int? lastComments;
+  void changedPost() {
+    final post = social?.postChange.value;
+    if (post?.id == widget.post.id && post!.comments != lastComments) {
+      lastComments = post.comments;
+      updates.value++;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!widget.preview && social == null) {
+      social = AppScope.of(context).social;
+      lastComments = widget.post.comments;
+      social!.postChange.addListener(changedPost);
+      social!.revision.addListener(refreshComments);
+    }
+  }
+
+  void refreshComments() {
+    updates.value++;
+  }
+
   final List<Map<String, dynamic>> previewComments = [
     {
       'id': 'preview-comment',
@@ -949,6 +960,9 @@ class _CommentsScreenState extends State<CommentsScreen> {
   bool busy = false;
   @override
   void dispose() {
+    social?.postChange.removeListener(changedPost);
+    social?.revision.removeListener(refreshComments);
+    updates.dispose();
     text.dispose();
     super.dispose();
   }
@@ -990,6 +1004,9 @@ class _CommentsScreenState extends State<CommentsScreen> {
           revision++;
         });
       }
+      if (mounted) {
+        await AppScope.of(context).social.refreshPost(widget.post.id);
+      }
     } catch (e) {
       if (mounted) showFeedback(context, e);
     } finally {
@@ -1005,7 +1022,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
         children: [
           Expanded(
             child: AsyncItems(
-              key: ValueKey(revision),
+              refresh: updates,
               load: () => widget.preview
                   ? Future.value(
                       List<Map<String, dynamic>>.of(

@@ -10,12 +10,16 @@ class RealtimeSync {
     required this.baseUrl,
     required this.token,
     required this.onChange,
+    this.onPosts,
     WebSocketChannel Function(Uri)? connect,
   }) : connect = connect ?? WebSocketChannel.connect;
 
   final String baseUrl;
   final Future<String?> Function() token;
   final Future<void> Function() onChange;
+  final Future<void> Function(List<String>)? onPosts;
+  final Set<String> _posts = {};
+  bool _full = false;
   final WebSocketChannel Function(Uri) connect;
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
@@ -57,6 +61,11 @@ class RealtimeSync {
           try {
             final event = jsonDecode(frame as String);
             if (event is Map && event['type'] == 'invalidate') {
+              if (event['posts'] is List && onPosts != null) {
+                _posts.addAll((event['posts'] as List).cast<String>());
+              } else {
+                _full = true;
+              }
               _attempt = 0;
               _debounce?.cancel();
               _debounce = Timer(const Duration(milliseconds: 200), _changed);
@@ -83,8 +92,12 @@ class RealtimeSync {
     }
     _running = true;
     final generation = _generation;
+    final full = _full;
+    final posts = _posts.toList();
+    _full = false;
+    _posts.clear();
     unawaited(
-      onChange()
+      (full || onPosts == null ? onChange() : onPosts!(posts))
           .catchError((Object _) {
             // A socket can remain open while REST briefly fails. Reconnect to
             // recover a fresh snapshot instead of waiting for another mutation.
@@ -128,5 +141,7 @@ class RealtimeSync {
     _subscription = null;
     _channel = null;
     _queued = false;
+    _posts.clear();
+    _full = false;
   }
 }

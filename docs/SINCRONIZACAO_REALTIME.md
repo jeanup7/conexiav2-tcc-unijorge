@@ -100,3 +100,30 @@ Builds de release Web e Android concluídos. APK com assinatura v2 verificada,
 copiado para `C:\Users\Pc\Downloads\Conexia-sincronizacao-2026-12-01.apk`.
 Esses resultados não significam publicação: Git, Railway e Firebase Hosting ainda
 precisam receber as alterações; o teste físico entre dispositivos fica para essa etapa.
+
+
+## Correção de atualizações de curtidas e comentários
+
+A invalidação global descrita acima foi refinada: curtidas e comentários agora
+produzem avisos `invalidate` com uma lista de IDs de publicações visíveis ao assinante.
+A API verifica a conta ativa e a visibilidade antes de incluir qualquer ID. Um buffer
+limitado de 128 eventos permite agrupar mudanças sem perder eventos de segurança;
+reconexão ou histórico indisponível exigem uma revalidação completa.
+
+O cliente trata os avisos de publicação em `onPosts`, sem recarregar `/me` ou `/posts`.
+O endpoint autorizado `/posts/{id}/state` fornece curtidas, estado individual e total de
+comentários. A curtida é otimista, com reversão em erro e proteção contra eco remoto
+concorrente. Comentários mantêm controlador e lista estáveis; a chave dinâmica foi
+substituída por um sinal de atualização. O contador de comentários faz parte do modelo.
+Notificações têm um sinal próprio, independente do feed. Bloqueios, moderação e
+alterações de permissão continuam na revalidação completa.
+
+Na revisão anterior do Git, os pontos causais eram `backend/realtime.py:58`
+(aviso global), `lib/main.dart:129-131` (recarregar conta e invalidar todos os recursos)
+e `lib/screens/social/feed_screen.dart:1008` (chave variável da lista de comentários).
+Não havia um formulário HTML nem `location.reload()` nesse caminho; a interface é Flutter.
+
+Testes adicionais comprovam: curtida antes do ACK, um único fetch inicial do feed,
+identidade do State do card preservada, rascunho e elemento da lista de comentários
+preservados, eventos segmentados sem atualização global e ausência de IDs privados
+para contas não autorizadas. É necessário publicar API e Web e gerar novo APK juntos.

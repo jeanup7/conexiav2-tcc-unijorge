@@ -174,6 +174,7 @@ class _SocialPostCardState extends State<SocialPostCard> {
                   'Comentar',
                   Icons.forum_rounded,
                   widget.onComment,
+                  label: '${p.comments}',
                   accent: ConexiaAccent.sky,
                 ),
                 _action(

@@ -117,17 +117,19 @@ class AsyncItems extends StatefulWidget {
     required this.load,
     required this.builder,
     this.empty = 'Nada por aqui ainda.',
+    this.refresh,
   });
   final Future<List<Map<String, dynamic>>> Function() load;
   final Widget Function(BuildContext, Map<String, dynamic>) builder;
   final String empty;
+  final Listenable? refresh;
   @override
   State<AsyncItems> createState() => _AsyncItemsState();
 }
 
 class _AsyncItemsState extends State<AsyncItems> {
   late Future<List<Map<String, dynamic>>> future;
-  ValueNotifier<int>? revision;
+  Listenable? revision;
   void reloadRemote() {
     if (!mounted) return;
     setState(() {
@@ -139,7 +141,7 @@ class _AsyncItemsState extends State<AsyncItems> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final next = AppScope.maybeOf(context)?.social.revision;
+    final next = widget.refresh ?? AppScope.maybeOf(context)?.social.revision;
     if (revision == next) return;
     revision?.removeListener(reloadRemote);
     revision = next;

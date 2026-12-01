@@ -156,7 +156,12 @@ class Service:
                 else:
                     result=self._dispatch(method,path,data,bearer,ip)
             if method in ('POST','PATCH','DELETE') and not path.endswith(('/read','/view')) and not path.startswith('/auth/'):
-                self.sync_revision = token()
+                from collections import deque
+                self.sync_revision = getattr(self,'sync_revision',0)+1
+                if not hasattr(self,'sync_events'):self.sync_events=deque(maxlen=128)
+                segments=path.strip('/').split('/')
+                pid=segments[1] if len(segments)==3 and segments[0]=='posts' and segments[2] in ('like','comments') else None
+                self.sync_events.append((self.sync_revision,pid))
             # Remote deletion follows the durable local commit and can be retried.
             if method=='DELETE' and path=='/me': self.process_identity_deletions()
         from media_storage import CloudRead
@@ -165,7 +170,12 @@ class Service:
         from enrollment_review import SubmitCapture,ReviewPhoto
         if isinstance(result,(SubmitCapture,ReviewPhoto)):
             response=result.resolve(bearer)
-            if isinstance(result,SubmitCapture):self.sync_revision=token()
+            if isinstance(result,SubmitCapture):
+                with self.lock:
+                    self.sync_revision=getattr(self,'sync_revision',0)+1
+                    from collections import deque
+                    if not hasattr(self,'sync_events'):self.sync_events=deque(maxlen=128)
+                    self.sync_events.append((self.sync_revision,None))
             return response
         if isinstance(result,CloudRead):
             # Download outside the global API lock; then re-check permissions
@@ -533,13 +543,14 @@ class Service:
                         if len(visible)>limit:break
                     cursor,after_id=rows[-1]['created'],rows[-1]['id']
                 page=visible[:limit];ids=[p['id'] for p in page]
-                images={};categories={};likes={};authors={}
+                images={};categories={};likes={};authors={};comments={}
                 if ids:
                     slots=','.join('?' for _ in ids)
                     for image in r.rows(f'SELECT post,media FROM post_media WHERE post IN ({slots}) ORDER BY post,position',ids):
                         images.setdefault(image['post'],[]).append(image['media'])
                     categories={v['post']:v['category'] for v in r.rows(f'SELECT post,category FROM post_categories WHERE post IN ({slots})',ids)}
                     likes={v['post']:v for v in r.rows(f'SELECT post,count(*) n,max(CASE WHEN user=? THEN 1 ELSE 0 END) liked FROM likes WHERE post IN ({slots}) GROUP BY post',[uid,*ids])}
+                    comments={v['post']:v['n'] for v in r.rows(f'SELECT post,count(*) n FROM comments WHERE post IN ({slots}) GROUP BY post',ids)}
                 for p in page:
                     p['mediaItems']=images.get(p['id']) or ([p['media']] if p['media'] else [])
                     p['category']=categories.get(p['id'],'other')
@@ -547,9 +558,14 @@ class Service:
                     p['author']=authors[p['user']]
                     p['likes']=likes.get(p['id'],{}).get('n',0)
                     p['liked']=bool(likes.get(p['id'],{}).get('liked',0))
+                    p['comments']=comments.get(p['id'],0)
                 return {'items':page,'nextCursor':encode_cursor(page[-1]['created'],page[-1]['id']) if len(visible)>limit else None}
         if len(parts)>=2 and parts[0]=='posts':
             p=self.post(u,parts[1]); pid=p['id']
+            if len(parts)==3 and parts[2]=='state' and method=='GET':
+                return {'id':pid,'likes':r.one('SELECT count(*) n FROM likes WHERE post=?',(pid,))['n'],
+                    'liked':bool(r.one('SELECT 1 FROM likes WHERE user=? AND post=?',(uid,pid))),
+                    'comments':r.one('SELECT count(*) n FROM comments WHERE post=?',(pid,))['n']}
             if len(parts)==3 and parts[2]=='view' and method=='POST': return self.supervision.record(u,pid,data)
             if len(parts)==2 and method in ('PATCH','DELETE'):
                 if p['user']!=uid: raise ApiError(403,'Você só pode alterar suas publicações')

@@ -291,6 +291,7 @@ class NotificationsScreen extends StatelessWidget {
     appBar: AppBar(title: const Text('Notificações')),
     body: ContentFrame(
       child: AsyncItems(
+        refresh: AppScope.of(context).social.notifications,
         load: () => AppScope.of(context).social.list('/notifications'),
         builder: (_, v) => ListTile(
           leading: const Icon(LucideIcons.bell),

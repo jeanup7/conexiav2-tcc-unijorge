@@ -52,7 +52,7 @@ class RealtimeTests(unittest.IsolatedAsyncioTestCase):
         return ws
 
     async def notice(self,*sockets):
-        for ws in sockets:self.assertEqual(await ws.receive_json(timeout=3),{'type':'invalidate'})
+        for ws in sockets:self.assertEqual((await ws.receive_json(timeout=3))['type'],'invalidate')
 
     async def test_web_and_two_mobile_sessions_receive_committed_social_changes(self):
         admin=BATCH+'-admin'
@@ -117,6 +117,18 @@ class RealtimeTests(unittest.IsolatedAsyncioTestCase):
         await self.rest('GET','/me')
         with self.assertRaises(asyncio.TimeoutError):await ws.receive_json(timeout=0.5)
         await self.rest('GET','/profiles/'+BATCH+'-child',status=404)
+
+    async def test_comment_event_is_targeted_and_does_not_expose_private_post(self):
+        owner=await self.socket('real')
+        stranger=await self.socket(BATCH+'-admin')
+        pid=(await self.rest('POST','/posts',{'text':'Private post.'}))['id']
+        await self.notice(owner,stranger)
+        await self.rest('POST',f'/posts/{pid}/comments',{'text':'A comment.'})
+        self.assertEqual(await owner.receive_json(timeout=3),{'type':'invalidate','posts':[pid]})
+        with self.assertRaises(asyncio.TimeoutError):await stranger.receive_json(timeout=0.7)
+        state=await self.rest('GET',f'/posts/{pid}/state')
+        self.assertEqual(state['comments'],1)
+        await self.rest('GET',f'/posts/{pid}/state',actor=BATCH+'-admin',status=404)
 
 
 if __name__=='__main__':unittest.main()

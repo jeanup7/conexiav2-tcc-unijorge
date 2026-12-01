@@ -62,6 +62,7 @@ class Publication {
     required this.text,
     required this.likes,
     required this.liked,
+    this.comments = 0,
     this.media,
     this.authorAvatar,
     this.category = 'other',
@@ -80,6 +81,7 @@ class Publication {
     text: json['text'] as String,
     likes: json['likes'] as int,
     liked: json['liked'] as bool,
+    comments: json['comments'] as int? ?? 0,
     media: json['media'] as String?,
     expires: (json['expires'] as num?)?.toDouble(),
     mediaItems: (json['mediaItems'] as List?)?.cast<String>() ?? const [],
@@ -88,6 +90,7 @@ class Publication {
   final String category;
   final int likes;
   final bool liked;
+  final int comments;
   final String? media;
   final String? authorAvatar;
   final String? assetImage;
@@ -101,13 +104,19 @@ class Publication {
     ...localImages.map(PostPhoto.memory),
     ...((mediaItems.isNotEmpty ? mediaItems : [?media]).map(PostPhoto.remote)),
   ];
-  Publication copyWith({String? text, int? likes, bool? liked}) => Publication(
+  Publication copyWith({
+    String? text,
+    int? likes,
+    bool? liked,
+    int? comments,
+  }) => Publication(
     id: id,
     userId: userId,
     author: author,
     text: text ?? this.text,
     likes: likes ?? this.likes,
     liked: liked ?? this.liked,
+    comments: comments ?? this.comments,
     media: media,
     authorAvatar: authorAvatar,
     category: category,

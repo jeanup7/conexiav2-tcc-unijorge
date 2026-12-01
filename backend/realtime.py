@@ -22,6 +22,24 @@ def create_server(application):
             service._guardian_checks={}
             return service.user(bearer)['id']
 
+    def notice(bearer,previous,current):
+        with service.lock, service.repo.transaction():
+            service._guardian_checks={}
+            actor=service.user(bearer)
+            events=list(getattr(service,'sync_events',[]))
+            if previous is None or not events or previous<events[0][0]-1 or events[-1][0]!=current:
+                return {'type':'invalidate'}
+            changes=[pid for seq,pid in events if seq>previous]
+            if None in changes:return {'type':'invalidate'}
+            try:service.active(actor)
+            except ApiError:return None
+            visible=[]
+            for pid in dict.fromkeys(changes):
+                try:service.post(actor,pid)
+                except ApiError:continue
+                visible.append(pid)
+            return {'type':'invalidate','posts':visible} if visible else None
+
     async def socket(request):
         # Browser WebSockets do not use CORS; explicitly enforce Origin here.
         if request.query_string or (request.headers.get('Origin') and request.headers['Origin'] not in application.origins):
@@ -49,13 +67,14 @@ def create_server(application):
             revision=None
             checked=time.monotonic()
             while not ws.closed:
-                current=getattr(service,'sync_revision','initial')
+                current=getattr(service,'sync_revision',0)
                 if current!=revision or time.monotonic()-checked>=25:
                     # Revalidate revocation/deletion before publishing each notice.
                     await asyncio.to_thread(authenticate,bearer)
                     checked=time.monotonic()
                     if current!=revision:
-                        await ws.send_json({'type':'invalidate'})
+                        event=await asyncio.to_thread(notice,bearer,revision,current)
+                        if event:await ws.send_json(event)
                         revision=current
                 # No SQLite/network calls while idle. Mutations are coalesced.
                 try:
