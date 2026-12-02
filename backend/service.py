@@ -122,7 +122,7 @@ class Service:
         today=date.today()
         return bool(self.repo.one('''SELECT 1 FROM contacts c WHERE c.user=? AND c.target=? AND c.approved=1
             AND NOT EXISTS(SELECT 1 FROM users child WHERE child.id IN(c.user,c.target)
-                AND (? - cast(substr(child.birth,1,4) AS INTEGER) - (? < substr(child.birth,6,5)))<18
+                AND (? - cast(substr(private_birth(child.id,child.birth),1,4) AS INTEGER) - (? < substr(private_birth(child.id,child.birth),6,5)))<18
                 AND NOT EXISTS(SELECT 1 FROM contact_requests q JOIN contact_consents consent ON consent.request=q.id
                     JOIN guardian_links link ON link.child=consent.child AND link.guardian=consent.guardian
                     WHERE q.status='approved' AND q.accepted=1 AND consent.approved=1 AND link.state='active'
@@ -248,7 +248,7 @@ class Service:
                     if guardian==mail: raise ApiError(400,'Use um e-mail independente do responsável')
                     uid=token()
                     with r.transaction():
-                        r.db.execute('INSERT INTO users(id,email,password,name,birth,guardian,verified) VALUES(?,?,?,?,?,?,?)',(uid,mail,password_hash(token()),name,birth,guardian,int(claims.get('email_verified') is True)))
+                        r.db.execute('INSERT INTO users(id,email,password,name,birth,guardian,verified) VALUES(?,?,?,?,?,?,?)',(uid,mail,password_hash(token()),name,r.protect('pii',['users',uid,'birth'],birth),guardian,int(claims.get('email_verified') is True)))
                         r.db.execute('INSERT INTO firebase_identities VALUES(?,?)',(firebase_uid,uid))
                     self.audit('account.firebase.created',uid)
                 return {'user':self.public(self.user(bearer),True)}
@@ -258,7 +258,7 @@ class Service:
                 guardian=email(data,'guardianEmail') if years<18 else None
                 if guardian==mail: raise ApiError(400,'Use um e-mail independente do responsável')
                 uid=token()
-                try: r.execute('INSERT INTO users(id,email,password,name,birth,guardian) VALUES(?,?,?,?,?,?)',(uid,mail,password_hash(password),name,birth,guardian))
+                try: r.execute('INSERT INTO users(id,email,password,name,birth,guardian) VALUES(?,?,?,?,?,?)',(uid,mail,password_hash(password),name,r.protect('pii',['users',uid,'birth'],birth),guardian))
                 except sqlite3.IntegrityError: raise ApiError(409,'Não foi possível cadastrar essa conta')
                 u=r.one('SELECT * FROM users WHERE id=?',(uid,)); self.audit('account.created',uid)
                 return {'message':'Conta criada. Verifique seu e-mail.',**self.challenge(u,'verify')}
@@ -327,7 +327,7 @@ class Service:
             result['moderationHistory']=r.rows('SELECT status,reason,created FROM account_moderation WHERE target=? ORDER BY created',(uid,))
             result['reportDecisions']=r.rows('SELECT d.report,d.action,d.reason,d.created FROM report_decisions d JOIN reports r ON r.id=d.report WHERE r.user=?',(uid,))
             result['reportContext']=r.rows('SELECT c.* FROM report_context c JOIN reports r ON r.id=c.report WHERE r.user=?',(uid,))
-            result['messages']=r.rows('SELECT * FROM messages WHERE sender=? OR recipient=?',(uid,uid))
+            result['messages']=[self.message_plain(v) for v in r.rows('SELECT * FROM messages WHERE sender=? OR recipient=?',(uid,uid))]
             result['likes']=r.rows('SELECT post FROM likes WHERE user=?',(uid,))
             result['contacts']=r.rows('SELECT target,approved FROM contacts WHERE user=?',(uid,))
             result['notifications']=r.rows('SELECT id,text,created FROM notifications WHERE user=?',(uid,))
@@ -389,15 +389,15 @@ class Service:
                     if link and link['guardian']!=uid: raise ApiError(409,'Este perfil já está vinculado a outro responsável.')
                     if not link and existing['guardian']!=u['email']: raise ApiError(403,'O e-mail do responsável não corresponde ao cadastro anterior.')
                     cid=existing['id']
-                    if not link: r.execute('INSERT INTO guardian_links VALUES(?,?,?,?,?,?)',(cid,uid,name,1,'active',time.time()))
+                    if not link: r.execute('INSERT INTO guardian_links VALUES(?,?,?,?,?,?)',(cid,uid,r.protect('pii',['guardian_links',cid,'child_name'],name),1,'active',time.time()))
                     r.execute('UPDATE users SET verified=? WHERE id=?',(int(claims.get('email_verified') is True),cid))
                 else:
                     if r.one('SELECT id FROM users WHERE email=?',(mail,)): raise ApiError(409,'Este e-mail pertence a um cadastro anterior que precisa de migração.')
                     cid=token()
                     with r.transaction():
-                        r.db.execute('INSERT INTO users(id,email,password,name,birth,guardian,verified) VALUES(?,?,?,?,?,?,?)',(cid,mail,password_hash(token()),'Novo perfil',birth,u['email'],int(claims.get('email_verified') is True)))
+                        r.db.execute('INSERT INTO users(id,email,password,name,birth,guardian,verified) VALUES(?,?,?,?,?,?,?)',(cid,mail,password_hash(token()),'Novo perfil',r.protect('pii',['users',cid,'birth'],birth),u['email'],int(claims.get('email_verified') is True)))
                         r.db.execute('INSERT INTO firebase_identities VALUES(?,?)',(child_uid,cid))
-                        r.db.execute('INSERT INTO guardian_links VALUES(?,?,?,?,?,?)',(cid,uid,name,0,'active',time.time()))
+                        r.db.execute('INSERT INTO guardian_links VALUES(?,?,?,?,?,?)',(cid,uid,r.protect('pii',['guardian_links',cid,'child_name'],name),0,'active',time.time()))
                     self.audit('guardian.child.created',uid)
                 return {'user':self.public(r.one('SELECT * FROM users WHERE id=?',(cid,)),True)}
         if len(parts)==3 and parts[:2]==['guardian','children'] and method=='PATCH':
@@ -619,13 +619,19 @@ class Service:
                 rows=r.rows('''SELECT * FROM messages WHERE ((sender=? AND recipient=?) OR (sender=? AND recipient=?))
                     AND (created<? OR (created=? AND id<?)) ORDER BY created DESC,id DESC LIMIT 201''',(uid,target,target,uid,cursor,cursor,after_id))
                 page=rows[:200]
-                return {'items':list(reversed(page)),'nextCursor':encode_cursor(page[-1]['created'],page[-1]['id']) if len(rows)>200 else None}
+                return {'items':[self.message_plain(v) for v in reversed(page)],'nextCursor':encode_cursor(page[-1]['created'],page[-1]['id']) if len(rows)>200 else None}
             if method=='POST':
                 if not u['messages'] or not other['messages']: raise ApiError(403,'Mensagens desativadas nas preferências')
                 self.limit(('messages',uid),15)
-                mid=token(); r.execute('INSERT INTO messages(id,sender,recipient,text,created) VALUES(?,?,?,?,?)',(mid,uid,target,text(data,'text',1,1000),time.time()))
+                mid=token();created=time.time()
+                content=r.protect('messages',['messages',mid,uid,target,created],text(data,'text',1,1000))
+                r.execute('INSERT INTO messages(id,sender,recipient,text,created) VALUES(?,?,?,?,?)',(mid,uid,target,content,created))
                 self.notification(target,'Nova mensagem de um contato aprovado.'); return {'id':mid,'status':'sent'}
         raise ApiError(404,'Recurso não encontrado')
+    def message_plain(self,row):
+        if not self.repo.cryptor:return dict(row)
+        try:return self.repo.cryptor.message(row)
+        except ValueError:raise ApiError(503,'Conteúdo protegido temporariamente indisponível.') from None
     def _can_post(self,u,pid):
         try: self.post(u,pid); return True
         except ApiError: return False

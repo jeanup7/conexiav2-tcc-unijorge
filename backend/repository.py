@@ -5,10 +5,26 @@ from threading import RLock
 
 class Repository:
     """SQLite adapter; services consume this interface, not a global database."""
-    def __init__(self, path):
+    def __init__(self, path, cryptor=None, migration=False):
+        try:self._initialize(path,cryptor,migration)
+        except BaseException:
+            if hasattr(self,'db'):self.db.close()
+            raise
+
+    def _initialize(self,path,cryptor,migration):
         self.lock = RLock()
         self._depth = 0
         self.db = sqlite3.connect(path, check_same_thread=False, timeout=5)
+        from data_crypto import DataCrypto, CryptoError
+        self.cryptor=cryptor or DataCrypto.environment()
+        required=self.db.execute("SELECT 1 FROM sqlite_master WHERE name='crypto_policy'").fetchone()
+        if required and self.db.execute('SELECT 1 FROM crypto_policy WHERE required=1').fetchone() and not self.cryptor:
+            self.db.close();raise CryptoError()
+        self.db.create_function('private_birth',2,
+            (lambda uid,v: v if migration and not v.startswith('cxg1:') else self.cryptor.birth(uid,v))
+            if self.cryptor else lambda uid,v:v)
+        self.db.execute('PRAGMA secure_delete=ON')
+        if self.cryptor:self.cryptor.bind(self.db)
         self.db.create_function('search_text', 1, lambda value: ''.join(
             c for c in unicodedata.normalize('NFKD', (value or '').casefold())
             if not unicodedata.combining(c)), deterministic=True)
@@ -106,17 +122,35 @@ class Repository:
         self.db.commit()
         # Historical child connections without recorded consent must be requested again.
         self.db.execute("""DELETE FROM contacts AS c WHERE c.approved=1 AND EXISTS(
-            SELECT 1 FROM users u WHERE u.id IN (c.user,c.target) AND u.birth>date('now','-18 years'))
+            SELECT 1 FROM users u WHERE u.id IN (c.user,c.target) AND private_birth(u.id,u.birth)>date('now','-18 years'))
             AND NOT EXISTS(SELECT 1 FROM contact_requests q WHERE q.status='approved' AND q.accepted=1
                 AND ((q.source=c.user AND q.target=c.target) OR (q.source=c.target AND q.target=c.user))
                 AND NOT EXISTS(SELECT 1 FROM users child WHERE child.id IN(c.user,c.target)
-                    AND child.birth>date('now','-18 years') AND NOT EXISTS(
+                    AND private_birth(child.id,child.birth)>date('now','-18 years') AND NOT EXISTS(
                         SELECT 1 FROM contact_consents consent JOIN guardian_links link ON link.child=consent.child
                         WHERE consent.request=q.id AND consent.child=child.id AND consent.guardian=link.guardian AND consent.approved=1)))""")
         self.db.commit()
+        if self.cryptor:
+            self.cryptor.install(self.db)
+            # Missing historical key versions fail startup, not the first user request.
+            for table,column,purpose in (('users','birth','pii'),('guardian_links','child_name','pii'),('messages','text','messages'),('report_context','evidence','messages')):
+                condition=" WHERE target_type='message' AND evidence IS NOT NULL" if table=='report_context' else ''
+                for row in self.db.execute(f'SELECT {column} FROM {table}'+condition):
+                    value=row[0]
+                    if value.startswith('cxg1:'):
+                        import json
+                        if json.loads(value[5:])['key_version'] not in self.cryptor.keys[purpose]:raise CryptoError()
+                    elif not migration:
+                        raise ValueError('Run the offline data encryption migration before enabling encrypted runtime')
     def rows(self, sql, args=()):
         with self.lock:
-            return [dict(r) for r in self.db.execute(sql, args).fetchall()]
+            rows=[dict(r) for r in self.db.execute(sql, args).fetchall()]
+            if self.cryptor:
+                for row in rows:
+                    if 'birth' in row:row['birth']=self.cryptor.birth(row.get('counterpart',row.get('id')),row['birth'])
+                    if 'guardian_birth' in row:row['guardian_birth']=self.cryptor.birth(row['guardian'],row['guardian_birth'])
+                    if 'child_name' in row:row['child_name']=self.cryptor.decrypt('pii',['guardian_links',row.get('child',row.get('id')),'child_name'],row['child_name'])
+            return rows
     def one(self, sql, args=()):
         rows = self.rows(sql, args)
         return rows[0] if rows else None
@@ -125,6 +159,9 @@ class Repository:
             self.db.execute(sql, args)
             if not self._depth:
                 self.db.commit()
+
+    def protect(self,purpose,context,value):
+        return self.cryptor.encrypt(self.db,purpose,context,value) if self.cryptor else value
 
     @contextmanager
     def transaction(self):

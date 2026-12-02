@@ -58,6 +58,11 @@ def dispatch_admin(service, actor, method, path, data):
             FROM reports r LEFT JOIN posts p ON p.id=r.target
             LEFT JOIN comments c ON c.id=r.target LEFT JOIN report_context ctx ON ctx.report=r.id
             ORDER BY CASE WHEN r.status='pending' THEN 0 ELSE 1 END,coalesce(ctx.priority,1) DESC,r.created ASC,r.id ASC LIMIT 50''')
+        if repo.cryptor:
+            for row in rows:
+                if row.get('reportedType')=='message' and row.get('content'):
+                    try:row['content']=repo.cryptor.decrypt('messages',['report_context',row['id']],row['content'])
+                    except ValueError:raise ApiError(503,'Evidência protegida indisponível.') from None
         return {'items': rows}
     parts = path.strip('/').split('/')
     if len(parts) == 3 and parts[:2] == ['admin', 'users'] and method == 'PATCH':

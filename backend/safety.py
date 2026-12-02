@@ -31,7 +31,7 @@ def submit_report(service, actor, data):
         comment = repo.one('SELECT * FROM comments WHERE id=?', (target,))
         person = repo.one('SELECT * FROM users WHERE id=?', (target,))
         if message:
-            kind, evidence = 'message', message['text']
+            kind, evidence = 'message', service.message_plain(message)['text']
         elif post:
             service.active(actor)
             service.post(actor, target)
@@ -57,6 +57,8 @@ def submit_report(service, actor, data):
         return dict(previous, message='Este relato já está na fila de análise.')
     service.limit(('reports', actor['id']), 10, 3600)
     rid = token()
+    if kind=='message' and evidence is not None:
+        evidence=repo.protect('messages',['report_context',rid],evidence)
     repo.execute('INSERT INTO reports(id,user,target,reason,created) VALUES(?,?,?,?,?)', (rid, actor['id'], target, reason, time.time()))
     repo.execute('INSERT INTO report_context VALUES(?,?,?,?,?)', (rid, category, CATEGORIES[category], kind, evidence))
     if share and age(actor['birth']) < 18:

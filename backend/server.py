@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from service import Service, Repository, ApiError
+from data_crypto import CryptoError
 
 class Handler(BaseHTTPRequestHandler):
     server_version = 'Conexia'
@@ -55,6 +56,7 @@ class Handler(BaseHTTPRequestHandler):
             result=self.server.service.dispatch(self.command,url.path,body,authorization.removeprefix('Bearer '),self.client_address[0],key)
             self.respond(200,result)
         except ApiError as e: self.respond(e.status,{'error':{'message':e.message,'code':e.code}})
+        except CryptoError:self.respond(503,{'error':{'message':'Conteúdo protegido temporariamente indisponível.'}})
         except (ValueError,json.JSONDecodeError,RecursionError): self.respond(400,{'error':{'message':'Requisição inválida'}})
         except (socket.timeout,TimeoutError): self.respond(408,{'error':{'message':'Tempo de envio excedido'}})
         except (BrokenPipeError,ConnectionResetError): return
